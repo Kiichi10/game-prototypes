@@ -7,7 +7,7 @@
   T.PCOL = {
     m1: '#8d96a8', m2: '#d8483c', m3: '#8a62c9', m4: '#f0b53a', g1: '#8d96a8', g2: '#e0a21c', g3: '#2f7fc4',
     t1: '#aab3c2', t2: '#7fbf8f', t3: '#e0a865', t4: '#35b6d8', w1: '#5a6880', w2: '#e8ecf3', w3: '#f0b53a',
-    b1: '#3f9f66', b2: '#3f9f66', b3: '#3f9f66', x0: '#5a6880', x1: '#e0a21c', x2: '#d8483c', x3: '#e86a9a',
+    b1: '#3f9f66', b2: '#3f9f66', b3: '#3f9f66', b4: '#3f9f66', g4: '#3fb0a8', w4: '#35b6d8', x0: '#5a6880', x1: '#e0a21c', x2: '#d8483c', x3: '#e86a9a',
   };
   const line = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
 
@@ -54,7 +54,7 @@
     K.rr(x - w / 2, y - h / 2, 8 * k, h, 4 * k, sh(col, -0.4)); K.rr(x + w / 2 - 8 * k, y - h / 2, 8 * k, h, 4 * k, sh(col, -0.4));
     if (id === 'm3') for (const q of [-1, 1]) for (const p of [-1, 1]) K.circle(x + p * (w / 2 - 4 * k), y + q * h * 0.28, 2 * k, '#e8ecf3');
   }
-  const GR = { g1: [9, 14, 8, 12], g2: [7, 20, 6, 17], g3: [14, 10, 12, 8] };
+  const GR = { g1: [9, 14, 8, 12], g2: [7, 20, 6, 17], g3: [14, 10, 12, 8], g4: [11, 15, 10, 14] };
   function gears(x, y, id, t, k) {
     const [r1, r2, n1, n2] = GR[id], d = (r1 + r2) * 0.9 * k, x1 = x - d * r2 / (r1 + r2), x2 = x + d * r1 / (r1 + r2);
     cog(x2, y, r2 * k, n2, -t * 4 * n1 / n2 + Math.PI / n2, T.PCOL[id]);
@@ -118,7 +118,10 @@
     else if (slot === 'gear') gears(0, 0, id, t, 1.5);
     else if (slot === 'tire') { wheel(0, 2, id, t * 2, 1.85); if (id === 't4') { K.rr(-13, -34, 10, 11, 2, '#d8483c'); K.rr(3, -34, 10, 11, 2, '#2f7fc4'); } }
     else if (slot === 'wing') wing(4, 22, id, id === 'w3' ? 0.74 : 0.9);
-    else if (slot === 'battery') { const n = +id[1]; for (let i = 0; i < n; i++) cell((i - n / 2) * 21 + 1.5, -19, 18, 42); }
+    else if (slot === 'battery') {
+      const n = GP.find('battery', id).dash; for (let i = 0; i < n; i++) cell((i - n / 2) * 21 + 1.5, -19, 18, 42);
+      if (id === 'b4') { c.beginPath(); c.moveTo(4, -32); c.lineTo(-9, -4); c.lineTo(-1, -4); c.lineTo(-5, 14); c.lineTo(9, -12); c.lineTo(1, -12); c.closePath(); c.fillStyle = '#ffd23f'; c.fill(); c.strokeStyle = '#8a5a00'; c.lineWidth = 1.6; c.stroke(); }
+    }
     else if (id === 'x1') { K.rr(-18, -27, 36, 7, 3, '#8d96a8'); K.rr(-18, 20, 36, 7, 3, '#8d96a8'); spring(0, -20, 20, 2.1); }
     else if (id === 'x2') { c.rotate(-0.5); rocket(0, 0, 1.05, t, false); }
     else if (id === 'x3') { c.strokeStyle = '#c9d2e0'; c.lineWidth = 1.6; line(0, 8, 3, 34); balloon(0, -9, 0.9, t); }
@@ -128,18 +131,25 @@
   // ---------- よこから みた でんしゃ（2りょう・みぎむき）。(x,y) は レールの うえ・まんなか ----------
   // o.hi = ひからせる ばしょ（スロットの なまえ） / o.run = はしって いる（0〜1） / o.fire = ダッシュちゅう
   const YB = -32, YT = -114;
-  function shell(x0, x1, col, head) {
+  // かたち（sp）: 0 ふつう / 1 とっきゅう / 2 しんかんせん（しろい しゃたいに じぶんの いろの おび）
+  const HEAD = [[96, 44, 8, 36, 0, 20, 2, 14], [128, 60, 4, 44, 8, 18, 10, 8], [172, 92, -12, 52, 32, 14, 36, -14]];
+  function headPath(x0, x1, sp) {
+    const h = HEAD[sp];
+    c.moveTo(x0 + 10, YT); c.lineTo(x1 - h[0], YT); c.bezierCurveTo(x1 - h[1], YT, x1 - h[2], YT + h[3], x1 + h[4], YB - h[5]);
+    c.quadraticCurveTo(x1 + h[6], YB, x1 - h[7], YB); c.lineTo(x0 + 8, YB);
+  }
+  function shell(x0, x1, color, head, sp) {
+    sp = sp || 0; const col = sp === 2 ? '#f4f6fa' : color;
     const g = c.createLinearGradient(0, YT, 0, YB);
-    g.addColorStop(0, sh(col, 0.28)); g.addColorStop(0.4, col); g.addColorStop(1, sh(col, -0.38));
+    g.addColorStop(0, sh(col, 0.28)); g.addColorStop(0.4, col); g.addColorStop(1, sh(col, sp === 2 ? -0.2 : -0.38));
     c.beginPath();
     if (head) {
-      c.moveTo(x0 + 10, YT); c.lineTo(x1 - 96, YT); c.bezierCurveTo(x1 - 44, YT, x1 - 8, YT + 36, x1, YB - 20);
-      c.quadraticCurveTo(x1 + 2, YB, x1 - 14, YB); c.lineTo(x0 + 8, YB); c.quadraticCurveTo(x0, YB, x0, YB - 8); c.lineTo(x0, YT + 10); c.quadraticCurveTo(x0, YT, x0 + 10, YT);
+      headPath(x0, x1, sp); c.quadraticCurveTo(x0, YB, x0, YB - 8); c.lineTo(x0, YT + 10); c.quadraticCurveTo(x0, YT, x0 + 10, YT);
     } else c.roundRect(x0, YT, x1 - x0, YB - YT, 10);
     c.closePath(); c.fillStyle = g; c.fill(); c.strokeStyle = sh(col, -0.58); c.lineWidth = 3; c.stroke();
     c.save(); c.clip();
-    c.fillStyle = '#f3ead2'; c.fillRect(x0, -62, x1 - x0, 9);
-    c.fillStyle = sh(col, -0.3); c.fillRect(x0, -50, x1 - x0, 3);
+    c.fillStyle = sp === 2 ? color : '#f3ead2'; c.fillRect(x0, -62, x1 - x0 + 60, sp === 2 ? 13 : 9);
+    c.fillStyle = sp === 2 ? '#d9a520' : sh(col, -0.3); c.fillRect(x0, sp === 2 ? -46 : -50, x1 - x0 + 60, 3);
     c.fillStyle = 'rgba(0,0,0,0.2)'; c.fillRect(x0, YB - 9, x1 - x0, 9);
     c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(x0, YT + 3, x1 - x0, 5);
     c.restore();
@@ -154,6 +164,14 @@
     if (sp) for (const px of [-22, 0, 22]) spring(bx + px, YB + 1, -23, 1); else K.rr(bx - 9, YB, 18, 9, 2, '#59647a');
     for (const px of [-22, 22]) wheel(bx + px, -(WR[id] || 15), id, rot, 1);
   }
+  // かたちの しるし（ボタンや ごほうびに かく ちいさい え）
+  T.nose = function (x, y, sp, color, s) {
+    c.save(); c.translate(x, y); c.scale(s * 0.3, s * 0.3); c.translate(-136, 73);
+    shell(0, 272, color, true, sp);
+    const WS = [[[172, -103], [205, -103], [232, -98], [248, -72], [172, -72]], [[160, -103], [176, -103], [218, -92], [240, -70], [160, -70]], [[160, -99], [172, -98], [214, -84], [232, -68], [160, -68]]][sp];
+    c.beginPath(); WS.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath(); c.fillStyle = '#22304a'; c.fill();
+    c.restore();
+  };
   T.side = function (x, y, build, color, s, t, o) {
     o = o || {};
     const run = o.run || 0, rot = t * 9 * run, sp = build.gadget === 'x1';
@@ -170,24 +188,29 @@
     if (build.gadget === 'x2') rocket(-262, -72, 1.25, t, o.fire);
     // あしまわり
     for (const bx of [-212, -70, 60, 176]) bogie(bx, build.tire, rot, sp);
-    const n = +build.battery[1] || 1;
+    const n = GP.find('battery', build.battery).dash || 1;
     K.rr(-141 - 50, YB - 1, 100, 24, 5, '#262d3a', '#151a23', 2);
     for (let i = 0; i < n; i++) cell(-141 + (i - n / 2) * 30 + 2, YB + 3, 24, 15);
     K.rr(-13, -100, 16, 64, 3, '#3a4252');
     // しゃたい
-    shell(-272, -10, color, false); shell(0, 272, color, true);
+    const shp = build.shape === 1 || build.shape === 2 ? build.shape : 0;
+    shell(-272, -10, color, false, shp); shell(0, 272, color, true, shp);
     for (let i = 0; i < 4; i++) glass(-256 + i * 60, -102, 46, 32);
-    c.beginPath(); c.moveTo(172, -103); c.lineTo(205, -103); c.quadraticCurveTo(232, -98, 248, -72); c.lineTo(172, -72); c.closePath();
+    // まえの まど・あかり（かたちで ばしょが かわる）
+    const WS = [[[172, -103], [205, -103], [232, -98], [248, -72], [172, -72]], [[160, -103], [176, -103], [218, -92], [240, -70], [160, -70]], [[160, -99], [172, -98], [214, -84], [232, -68], [160, -68]]][shp];
+    c.beginPath(); WS.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.closePath();
     c.fillStyle = '#22304a'; c.fill(); c.strokeStyle = '#131b2b'; c.lineWidth = 2.5; c.stroke();
-    c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(178, -98); c.lineTo(200, -98); c.lineTo(186, -77); c.lineTo(178, -77); c.fill();
-    c.save(); c.globalAlpha = 0.35; K.circle(262, -46, 15, '#fff3c4'); c.restore(); K.circle(262, -46, 6.5, '#fff8dc', '#b9a74e', 1.5);
-    K.rr(268, -30, 12, 8, 2, '#59647a');
+    c.fillStyle = 'rgba(255,255,255,0.22)'; c.beginPath(); c.moveTo(WS[0][0] + 6, WS[0][1] + 5); c.lineTo(WS[1][0] - 3, WS[1][1] + 5); c.lineTo(WS[0][0] + 14, WS[4][1] - 5); c.lineTo(WS[0][0] + 6, WS[4][1] - 5); c.fill();
+    const LX = [262, 268, 292][sp], LY = [-46, -44, -42][shp];
+    c.save(); c.globalAlpha = 0.35; K.circle(LX, LY, 15, '#fff3c4'); c.restore(); K.circle(LX, LY, 6.5, '#fff8dc', '#b9a74e', 1.5);
+    if (shp === 0) K.rr(268, -30, 12, 8, 2, '#59647a');
     // やね
-    K.rr(-264, YT - 6, 246, 9, 4, '#59647a', '#3d4658', 1.5); K.rr(8, YT - 6, 176, 9, 4, '#59647a', '#3d4658', 1.5);
-    for (const px of [-196, -110, 30]) K.rr(px, YT - 15, 50, 11, 3, '#8a93a4', '#59647a', 1.5);
+    const rf = [176, 140, 92][sp], ps = [0, -34, -96][shp];
+    K.rr(-264, YT - 6, 246, 9, 4, '#59647a', '#3d4658', 1.5); K.rr(8, YT - 6, rf, 9, 4, '#59647a', '#3d4658', 1.5);
+    for (const px of shp ? [-196, -110] : [-196, -110, 30]) K.rr(px, YT - 15, 50, 11, 3, '#8a93a4', '#59647a', 1.5);
     c.strokeStyle = '#8d96a8'; c.lineWidth = 3; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(108, YT - 6); c.lineTo(124, YT - 24); c.lineTo(146, YT - 12); c.lineTo(160, YT - 28); c.stroke(); c.lineCap = 'butt';
-    K.rr(142, YT - 31, 36, 4, 2, '#6b7384');
+    c.beginPath(); c.moveTo(108 + ps, YT - 6); c.lineTo(124 + ps, YT - 24); c.lineTo(146 + ps, YT - 12); c.lineTo(160 + ps, YT - 28); c.stroke(); c.lineCap = 'butt';
+    K.rr(142 + ps, YT - 31, 36, 4, 2, '#6b7384');
     if (build.wing !== 'w1') wing(-236, YT - 5, build.wing, 1);
     if (build.gadget === 'x3') {
       const bx = -150 + Math.sin(t * 1.7) * 7 - run * 14;

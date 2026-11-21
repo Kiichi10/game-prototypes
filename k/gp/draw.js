@@ -3,10 +3,10 @@
   'use strict';
   const W = K.W, H = K.H, c = K.ctx, TRK = window.TRK, KY = TRK.KY, KZ = TRK.KZ;
   const D = {}; window.GPD = D;
-  D.SEGNAME = { straight: 'まっすぐ', curve: 'カーブ', slope: 'さか', jump: 'ジャンプ', bump: 'でこぼこ' };
-  D.SEGCOL = { straight: '#7f93b2', curve: '#d8483c', slope: '#c98a3c', jump: '#d9a520', bump: '#7a62c9' };
-  D.CMDNAME = { dash: 'ダッシュ', brake: 'ゆっくり' };
-  D.CMDCOL = { dash: '#e2562f', brake: '#2f7fc4' };
+  D.SEGNAME = { straight: 'まっすぐ', curve: 'カーブ', slope: 'さか', jump: 'ジャンプ', bump: 'でこぼこ', boost: 'かそく' };
+  D.SEGCOL = { straight: '#7f93b2', curve: '#d8483c', slope: '#c98a3c', jump: '#d9a520', bump: '#7a62c9', boost: '#e8a51c' };
+  D.CMDNAME = { dash: 'ダッシュ', brake: 'ゆっくり', charge: 'ためる' };
+  D.CMDCOL = { dash: '#e2562f', brake: '#2f7fc4', charge: '#2f9a66' };
   // せいのうの なまえと いろ（ぶひんの やじるしも この いろ）
   D.STAT = [['spd', 'はやさ', '#e2562f'], ['acc', 'かそく', '#e0a21c'], ['grip', 'ふんばり', '#3f9f66'], ['stb', 'あんてい', '#2f7fc4'], ['hill', 'のぼり', '#8a62c9']];
   D.INK = '#e8ecf3'; D.SUB = '#8fa3c0'; D.GOLD = '#f0b53a';
@@ -108,6 +108,10 @@
       c.beginPath(); c.moveTo(8, 14); c.lineTo(23, 14); c.lineTo(8, 6); c.closePath(); c.fill();
       c.strokeStyle = '#ffffff'; c.lineWidth = 3; c.setLineDash([1, 7]);
       c.beginPath(); c.moveTo(-8, -5); c.quadraticCurveTo(2, -22, 13, 0); c.stroke(); c.setLineDash([]);
+    } else if (k === 'boost') {
+      K.rr(-23, -12, 46, 24, 5, '#ff9a2a', '#8a4a0a', 2);
+      c.strokeStyle = '#fff3c4'; c.lineWidth = 4.5;
+      for (const px of [-12, 0, 12]) { c.beginPath(); c.moveTo(px - 4, -7); c.lineTo(px + 4, 0); c.lineTo(px - 4, 7); c.stroke(); }
     } else if (k === 'bump') {
       c.strokeStyle = col; c.lineWidth = 6;
       c.beginPath();
@@ -127,6 +131,9 @@
         const px = 10 - i * 13;
         c.beginPath(); c.moveTo(px - 6, -11); c.lineTo(px + 6, 0); c.lineTo(px - 6, 11); c.stroke();
       }
+    } else if (cmd === 'charge') {
+      K.rr(-17, -11, 30, 22, 4, '#eafff0', '#1d5a37', 3); K.rr(13, -5, 6, 10, 2, '#1d5a37');
+      c.beginPath(); c.moveTo(1, -9); c.lineTo(-8, 2); c.lineTo(-2, 2); c.lineTo(-5, 9); c.lineTo(5, -2); c.lineTo(-1, -2); c.closePath(); c.fillStyle = '#f2b01e'; c.fill(); c.strokeStyle = '#8a5a00'; c.lineWidth = 1.4; c.stroke();
     } else if (cmd === 'brake') {
       c.fillStyle = '#7fbf8f';
       for (const px of [-11, 9]) K.rr(px - 4, 5, 8, 9, 3, '#7fbf8f');

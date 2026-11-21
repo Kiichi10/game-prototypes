@@ -8,10 +8,13 @@
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
   // ---------- もちもの（この たんまつの なかだけに のこす） ----------
-  let S = {
+  // 11/21 ついか: charge=「ためる」が つかえる / rule2=きまりが 2つ / shapes=もっている かたち / goldColor=きんいろ（きろくの かたち v:2 は そのまま）
+  const fresh = () => ({
     v: VER, owned: GP.STARTPARTS.slice(), build: Object.assign({}, GP.BASEBUILD), color: 0,
     done: [], gold: [], best: {}, star: {}, tries: {}, rule: false, fresh: [], prog: {}, seen: {},
-  };
+    charge: false, rule2: false, shapes: [0], goldColor: false,
+  });
+  let S = fresh();
   function load() {
     try {
       const o = JSON.parse(localStorage.getItem(SAVE) || 'null');
@@ -23,14 +26,24 @@
       const id = S.build[sl];
       if (!id || !S.owned.includes(id) || GP.find(sl, id).id !== id) S.build[sl] = GP.BASEBUILD[sl];
     }
+    // まえから あそんで いた きろくにも、すすんだ ぶんの あたらしい ものを わたす
+    if (S.done.includes('c3')) S.charge = true;
+    if (S.done.includes('c8')) S.rule2 = true;
+    if (!Array.isArray(S.shapes) || !S.shapes.includes(0)) S.shapes = [0];
+    if (!S.shapes.includes(S.build.shape)) S.build.shape = 0;
+    if (S.color === 5 && !S.goldColor) S.color = 0;
   }
   function save() { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch (e) {} }
-  const myColor = () => COLORS[S.color % COLORS.length];
+  const GOLDC = '#e2ae22', NCOL = () => COLORS.length + (S.goldColor ? 1 : 0);
+  const myColor = () => S.color === 5 && S.goldColor ? GOLDC : COLORS[S.color % COLORS.length];
+  const SHAPENAME = ['ふつう', 'とっきゅう', 'しんかんせん'];
 
   // ---------- いまの がめん ----------
   let screen = 'title', ci = 0, course = GP.COURSES[0];
   const lastOver = {};          // まえの レースで ふくらんだ くかん（コースごと）
-  function say(s) { K.say(s); }
+  // よみあげ: 11/21 お頭「なしに する」（true に すると もどる。こえの ファイルは のこして ある）
+  const VOICE = false;
+  function say(s) { if (VOICE) K.say(s); }
   const unlocked = i => i === 0 || S.done.includes(GP.COURSES[i - 1].id);
   function prog() {
     const p = S.prog[course.id] || (S.prog[course.id] = { segs: {}, rule: null });
@@ -40,7 +53,8 @@
   // けいさんに わたす かたち
   function progFor() {
     const p = prog();
-    return { segs: p.segs, rules: S.rule && p.rule && p.rule.kind ? [p.rule] : [] };
+    const rules = []; if (S.rule && p.rule && p.rule.kind) rules.push(p.rule); if (S.rule && S.rule2 && p.rule2 && p.rule2.kind) rules.push(p.rule2);
+    return { segs: p.segs, rules };
   }
 
   function lock(x, y, s) {
@@ -67,7 +81,7 @@
   function toTitle() {
     screen = 'title'; K.handlers.down = null; V.clearFx();
     const co = GP.COURSES[0], cam = { X: 0, Y: 0, zoom: 2.3 };
-    let sc = null;
+    let sc = null, ask = false;
     const cars = [{ build: S.build, color: myColor(), off: -27, gap: 0, me: false }]
       .concat(co.rivals.map((r, i) => ({ build: r.build, color: r.color, off: [27, 9, -9][i], gap: [-64, 30, -30][i] })));
     K.scene = {
@@ -86,7 +100,16 @@
         c.fillStyle = g; c.fillRect(0, 0, W, H);
         K.text(GAME, W / 2, 150, 86, '#ffffff', 'center', '#16203a');
         K.text('かいぞうして レースに かとう', W / 2, 232, 36, '#ffe08a', 'center', '#16203a');
-        K.button(440, 500, 400, 100, 'はじめる', '#d8483c', () => { K.sfx.good(); toCourse(); }, { size: 46 });
+        if (ask) {
+          c.fillStyle = 'rgba(8,12,22,0.7)'; c.fillRect(0, 0, W, H); D.plate(190, 130, 900, 460, 16);
+          K.text('さいしょから はじめる？', W / 2, 214, 54, '#ffffff', 'center', null);
+          K.text('あつめた ぶひんと きろくが きえるよ', W / 2, 296, 34, '#ff9a8a', 'center', null);
+          K.button(230, 420, 440, 130, 'やめる', '#3f9f66', () => { ask = false; }, { size: 54 });
+          K.button(710, 420, 340, 130, 'さいしょから', '#c9453a', () => { K.sfx.good(); const col = S.color === 5 ? 0 : S.color; S = fresh(); S.color = col; save(); ask = false; toCourse(); }, { size: 40 });
+          return;
+        }
+        K.button(440, 500, 400, 100, S.done.length ? 'つづきから' : 'はじめる', '#d8483c', () => { K.sfx.good(); toCourse(); }, { size: 46 });
+        if (S.done.length || Object.keys(S.best).length) K.button(900, 518, 320, 76, 'さいしょから', '#55637c', () => { ask = true; }, { size: 34 });
         K.homeButton();
       },
     };
@@ -95,18 +118,21 @@
   // ================= コースえらび =================
   function toCourse() {
     screen = 'course'; K.handlers.down = null;
-    let said = false;
+    let said = false, page = Math.floor(ci / 6);
+    const PAGES = Math.ceil(GP.COURSES.length / 6);
     K.scene = {
       update() {},
       draw(t) {
         D.bg();
         if (!said) { said = true; say('コースを えらんでね'); }
         K.button(16, 16, 128, 62, 'もどる', '#55637c', toTitle, { size: 29 });
-        K.text('コースを えらぼう', W / 2, 50, 44, D.INK, 'center', null);
-        K.star(1090, 48, 20, D.GOLD);
-        K.text(String(Object.values(S.star).reduce((a, b) => a + b, 0)), 1124, 50, 36, D.GOLD, 'left', null);
+        K.text(page ? 'だい2 グランプリ' : 'コースを えらぼう', 500, 50, 44, D.INK, 'center', null);
+        K.star(1150, 48, 20, D.GOLD);
+        K.text(String(Object.values(S.star).reduce((a, b) => a + b, 0)), 1182, 50, 36, D.GOLD, 'left', null);
+        if (PAGES > 1) K.button(820, 16, 280, 62, page ? 'まえの コース' : 'つぎの コース', '#2f7fc4', () => { page = (page + 1) % PAGES; }, { size: 30 });
         GP.COURSES.forEach((co, i) => {
-          const x = 50 + (i % 3) * 400, y = 100 + Math.floor(i / 3) * 300, w = 380, h = 280, open = unlocked(i);
+          if (Math.floor(i / 6) !== page) return;
+          const j = i % 6, x = 50 + (j % 3) * 400, y = 100 + Math.floor(j / 3) * 300, w = 380, h = 280, open = unlocked(i);
           const next = open && !S.done.includes(co.id);
           D.plate(x, y, w, h, 14, next);
           D.courseMap(co, x + 10, y + 10, w - 20, 170, { r: 10 });
@@ -176,11 +202,17 @@
           }
         });
         // いろ
-        COLORS.forEach((col, i) => {
-          const x = 24 + i * 104;
-          K.button(x, 630, 96, 66, '', col, () => { S.color = i; save(); });
-          if (S.color % COLORS.length === i) K.rr(x - 4, 626, 104, 74, 14, null, '#ffffff', 4);
-        });
+        const nc = NCOL(), hasShape = S.shapes.length > 1, cwid = hasShape ? (nc > 5 ? 70 : 84) : (nc > 5 ? 88 : 96), cst = cwid + 8;
+        for (let i = 0; i < nc; i++) {
+          const x = 24 + i * cst, col = i === 5 ? GOLDC : COLORS[i];
+          K.button(x, 630, cwid, 66, '', col, () => { S.color = i; save(); });
+          if (S.color === i) K.rr(x - 4, 626, cwid + 8, 74, 14, null, '#ffffff', 4);
+        }
+        if (hasShape) {                                            // かたち（みためだけ。はやさは かわらない）
+          const x = 24 + nc * cst + 4, w = 636 - x;
+          K.button(x, 630, w, 66, '', '#55637c', () => { const k = S.shapes.indexOf(S.build.shape || 0); S.build.shape = S.shapes[(k + 1) % S.shapes.length]; save(); K.sparkle(330, 250, 14, '#ffd23f'); msg = 'かたち： ' + SHAPENAME[S.build.shape]; });
+          T.nose(x + w / 2, 664, S.build.shape || 0, myColor(), Math.min(1, w / 150));
+        }
         // ぶひんの しゅるい
         GP.SLOTS.forEach((sl, i) => {
           const x = 656 + (i % 3) * 204, y = 96 + Math.floor(i / 3) * 92, on = sl === slot;
@@ -234,23 +266,25 @@
   function toPlan() {
     screen = 'plan';
     const p = prog(), st = GP.stats(S.build, course), N = course.segs.length;
-    const kinds = [null].concat(['curve', 'bump', 'jump', 'slope', 'straight'].filter(k => course.segs.some(s => s.k === k)));
+    const kinds = [null].concat(['curve', 'bump', 'jump', 'slope', 'straight', 'boost'].filter(k => course.segs.some(s => s.k === k)));
+    const ACTS = S.charge ? ['brake', 'dash', 'charge'] : ['brake', 'dash'];
+    const resolve = () => GP.resolve(course, progFor(), st.dash, st.chg);
     let msg = null, said = false, map = null;
-    let n = 0;                                                  // でんちより おおい ダッシュは はずす
-    for (const i of Object.keys(p.segs)) if (p.segs[i] === 'dash' && ++n > st.dash) delete p.segs[i];
+    // でんちより おおい ダッシュは はずす
+    for (const i of Object.keys(p.segs)) if (p.segs[i] === 'dash' && resolve()[i] !== 'dash') delete p.segs[i];
+    if (!S.charge) for (const i of Object.keys(p.segs)) if (p.segs[i] === 'charge') delete p.segs[i];
     const tell = s => { msg = s; say(s); };
+    // カードを おすたびに: なし → ダッシュ → ゆっくり →（ためる）→ なし
     function tapSeg(i) {
       const s = course.segs[i], cur = p.segs[i], risky = GP.risky(s.k);
-      const used = Object.values(p.segs).filter(v => v === 'dash').length;
       S.seen.plan = true;
-      if (!cur && used < st.dash) {
-        p.segs[i] = 'dash'; K.sfx.star();
-        if (risky) tell('ここで ダッシュは ふくらむ かも'); else tell('ダッシュ！ ここで ぐんと はやく なる');
-      } else if (cur !== 'brake') {
-        p.segs[i] = 'brake'; K.sfx.pop();
-        if (!cur) tell('ダッシュは でんちの かずだけ つかえるよ');
-        else if (risky) tell('ゆっくり。ふくらまずに とおれる'); else tell('ここで ゆっくりは もったいない かも');
-      } else { delete p.segs[i]; tell('めいれい なし。そのまま はしる'); }
+      let nx = !cur ? 'dash' : cur === 'dash' ? 'brake' : cur === 'brake' && S.charge ? 'charge' : null;
+      if (nx === 'dash') { p.segs[i] = 'dash'; if (resolve()[i] !== 'dash') nx = 'brake'; }
+      if (nx) p.segs[i] = nx; else delete p.segs[i];
+      if (nx === 'dash') { K.sfx.star(); tell(risky ? 'ここで ダッシュは ふくらむ かも' : 'ダッシュ！ ここで ぐんと はやく なる'); }
+      else if (nx === 'brake') { K.sfx.pop(); tell(!cur ? 'ダッシュは でんちの かずだけ つかえるよ' : risky ? 'ゆっくり。ふくらまずに とおれる' : 'ここで ゆっくりは もったいない かも'); }
+      else if (nx === 'charge') { K.sfx.good(); S.seen.charge = true; tell('ためる。ここは おそいけど ダッシュが ふえる'); }
+      else tell('めいれい なし。そのまま はしる');
       save();
     }
     K.handlers.down = pt => {
@@ -259,13 +293,36 @@
       for (let i = 0; i < N; i++) { const m = map.mid(i), d = Math.hypot(m[0] - pt.x, m[1] - pt.y); if (d < bd) { bd = d; best = i; } }
       if (best >= 0) { K.sfx.pop(); tapSeg(best); }
     };
+    // きまりの 1ぎょう（もし ◯ なら ◯）
+    function ruleRow(key, y) {
+      const r = p[key] || (p[key] = { kind: null, act: 'brake' });
+      if (!ACTS.includes(r.act)) r.act = 'brake';
+      K.text('もし', 808, y + 41, 28, D.INK, 'left', null);
+      D.plate(868, y, 150, 80, 10, !!r.kind);
+      if (r.kind) { D.segIcon(r.kind, 943, y + 26, 0.75); K.text(D.SEGNAME[r.kind], 943, y + 61, 28, '#ffffff', 'center', null); }
+      else K.text('えらぶ', 943, y + 41, 28, D.SUB, 'center', null);
+      D.hit(868, y, 150, 80, () => {
+        r.kind = kinds[(kinds.indexOf(r.kind) + 1) % kinds.length];
+        if (r.kind) tell('もし ' + D.SEGNAME[r.kind] + ' なら'); else tell('きまり なし');
+        save();
+      });
+      K.text('なら', 1026, y + 41, 28, D.INK, 'left', null);
+      D.cmdChip(r.act, 1094, y, 156, 80, { soft: !r.kind });
+      D.hit(1094, y, 156, 80, () => { r.act = ACTS[(ACTS.indexOf(r.act) + 1) % ACTS.length]; tell(D.CMDNAME[r.act]); save(); });
+    }
+    function lockRow(y, label, why) {
+      D.cmdChip(null, 808, y, 442, 80);
+      lock(846, y + 42, 1.05); K.text(label, 880, y + 41, 28, D.SUB, 'left', null);
+      D.hit(808, y, 442, 80, () => { K.sfx.oops(); tell(why); });
+    }
+    const first = S.seen.plan ? (S.charge && !S.seen.charge ? 'カードを 3かい おすと「ためる」に なるよ' : 'カードを おすと めいれいが かわるよ') : 'まっすぐの カードを おして ダッシュを おこう';
     K.scene = {
       update() {},
       draw(t) {
         D.bg();
-        if (!said) { said = true; say(S.seen.plan ? 'カードを おすと めいれいが かわるよ' : 'まっすぐの カードを おして ダッシュを おこう'); }
-        topBar(toGarage, msg || (S.seen.plan ? 'カードを おすと めいれいが かわるよ' : 'まっすぐの カードを おして ダッシュを おこう'), msg ? '#a8e6b4' : '#ffd9a0');
-        const cmds = GP.resolve(course, progFor(), st.dash), over = lastOver[course.id] || [];
+        if (!said) { said = true; say(first); }
+        topBar(toGarage, msg || first, msg ? '#a8e6b4' : '#ffd9a0');
+        const cmds = resolve(), over = lastOver[course.id] || [];
         // コースの ちず
         K.rr(12, 88, 768, 412, 14, '#0c121d');
         map = D.courseMap(course, 16, 92, 760, 404, { r: 12 });
@@ -276,35 +333,20 @@
           K.text(String(i + 1), m[0], m[1] + 1, 28, '#ffffff', 'center', null);
           if (over.includes(i) && !cmds[i]) { K.circle(m[0] + 22, m[1] - 22, 13, '#ff8a3c', '#ffffff', 2); K.rr(m[0] + 20, m[1] - 30, 4, 10, 2, '#ffffff'); K.circle(m[0] + 22, m[1] - 15.5, 2.3, '#ffffff'); }
         });
-        // みぎの いた
+        // みぎの いた: ダッシュの のこり・きまり・しゅっぱつ
         D.plate(792, 92, 472, 404, 12);
-        K.text('ダッシュ', 812, 140, 30, '#ff8a5c', 'left', null);
-        const usedAll = cmds.filter(v => v === 'dash').length;
-        for (let i = 0; i < st.dash; i++) cellIcon(966 + i * 58, 114, 40, 54, i >= usedAll);
+        K.text('ダッシュ', 808, 128, 28, '#ff8a5c', 'left', null);
+        const usedAll = cmds.filter(v => v === 'dash').length, cap = st.dash + cmds.filter(v => v === 'charge').length * st.chg;
+        for (let i = 0; i < Math.min(5, cap); i++) cellIcon(940 + i * 50, 106, 36, 44, i >= usedAll);
         if (S.rule) {
-          const r = p.rule || (p.rule = { kind: null, act: 'brake' });
-          K.text('もし', 812, 242, 30, D.INK, 'left', null);
-          D.plate(878, 196, 150, 90, 10, !!r.kind);
-          if (r.kind) { D.segIcon(r.kind, 953, 226, 0.8); K.text(D.SEGNAME[r.kind], 953, 266, 28, '#ffffff', 'center', null); }
-          else K.text('えらぶ', 953, 242, 28, D.SUB, 'center', null);
-          D.hit(878, 196, 150, 90, () => {
-            r.kind = kinds[(kinds.indexOf(r.kind) + 1) % kinds.length];
-            if (r.kind) tell('もし ' + D.SEGNAME[r.kind] + ' なら'); else tell('きまり なし');
-            save();
-          });
-          K.text('なら', 1036, 242, 30, D.INK, 'left', null);
-          D.cmdChip(r.act, 1104, 196, 146, 90, { soft: !r.kind });
-          D.hit(1104, 196, 146, 90, () => { r.act = r.act === 'brake' ? 'dash' : 'brake'; tell(D.CMDNAME[r.act]); save(); });
-        } else {
-          D.cmdChip(null, 812, 196, 432, 90);
-          lock(850, 244, 1.1); K.text('もし なら の きまり', 884, 242, 28, D.SUB, 'left', null);
-          D.hit(812, 196, 432, 90, () => { K.sfx.oops(); tell('きまりは まちなかで かつと つかえるよ'); });
-        }
+          ruleRow('rule', 160);
+          if (S.rule2) ruleRow('rule2', 248); else lockRow(248, '2つめの きまり', '2つめの きまりは かざんの しまで かつと つかえるよ');
+        } else lockRow(160, 'もし なら の きまり', 'きまりは まちなかで かつと つかえるよ');
         // くりかえし
         c.strokeStyle = '#8fd0ff'; c.lineWidth = 5; c.lineCap = 'round';
-        c.beginPath(); c.arc(838, 340, 16, -0.4 + t * 1.5, 4.4 + t * 1.5); c.stroke(); c.lineCap = 'butt';
-        K.text('2しゅう くりかえす', 868, 341, 28, '#8fd0ff', 'left', null);
-        K.button(812, 388, 432, 96, 'しゅっぱつ！', '#d8483c', () => { save(); if (window.GPSTART) window.GPSTART(); }, { size: 46 });
+        c.beginPath(); c.arc(832, 357, 14, -0.4 + t * 1.5, 4.4 + t * 1.5); c.stroke(); c.lineCap = 'butt';
+        K.text('2しゅう くりかえす', 860, 358, 28, '#8fd0ff', 'left', null);
+        K.button(812, 384, 432, 100, 'しゅっぱつ！', '#d8483c', () => { save(); if (window.GPSTART) window.GPSTART(); }, { size: 46 });
         // くかんの カード
         const gap = 8, cw = Math.min(190, (1248 - gap * (N - 1)) / N), x0 = 16 + (1248 - cw * N - gap * (N - 1)) / 2;
         let fx = -1;
@@ -327,8 +369,8 @@
 
   window.GPG = {
     get screen() { return screen; }, get S() { return S; }, get course() { return course; }, get ci() { return ci; },
-    get cmds() { return GP.resolve(course, progFor(), GP.stats(S.build, course).dash); },
-    lastOver, COLORS, toTitle, toCourse, toGarage, toPlan, save, myColor, say, progFor, unlocked,
+    get cmds() { const st = GP.stats(S.build, course); return GP.resolve(course, progFor(), st.dash, st.chg); },
+    lastOver, COLORS, SHAPENAME, GOLDC, toTitle, toCourse, toGarage, toPlan, save, myColor, say, progFor, unlocked,
     setScreen(s) { screen = s; }, setCourse(i) { ci = i; course = GP.COURSES[i]; },
   };
   load();

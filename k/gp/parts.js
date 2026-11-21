@@ -20,6 +20,7 @@
       { id: 'g1', name: 'ふつう', spd: 100, acc: 100, w: 4, lv: 0, tip: 'くせが ない' },
       { id: 'g2', name: 'かそく', spd: 95, acc: 132, w: 4, lv: 1, tip: 'すぐ はやく なる' },
       { id: 'g3', name: 'こうそく', spd: 113, acc: 76, w: 4, lv: 2, tip: 'のびるけど でだしが おそい' },
+      { id: 'g4', name: 'じどう', spd: 106, acc: 114, w: 6, lv: 3, tip: 'はやさも かそくも あがる' },
     ],
     tire: [
       { id: 't1', name: 'ふつう', grip: 100, spd: 100, w: 5, lv: 0, tip: 'くせが ない' },
@@ -31,11 +32,13 @@
       { id: 'w1', name: 'なし', stb: 100, w: 0, lv: 0, tip: 'かるい' },
       { id: 'w2', name: 'はね', stb: 124, spd: 98, w: 3, lv: 1, tip: 'ジャンプで ぐらつかない' },
       { id: 'w3', name: 'おおばね', stb: 150, spd: 95, w: 6, lv: 2, tip: 'とても あんてい。おそく なる' },
+      { id: 'w4', name: 'かぜきり', stb: 118, spd: 103, w: 2, lv: 3, tip: 'あんていして はやさも おちない' },
     ],
     battery: [
       { id: 'b1', name: '1こ', dash: 1, w: 3, lv: 0, tip: 'ダッシュ 1かい' },
       { id: 'b2', name: '2こ', dash: 2, w: 6, lv: 1, tip: 'ダッシュ 2かい。おもい' },
       { id: 'b3', name: '3こ', dash: 3, w: 9, lv: 2, tip: 'ダッシュ 3かい。もっと おもい' },
+      { id: 'b4', name: 'じゅうでん', dash: 2, chg: 2, w: 5, lv: 3, tip: 'ためると 2かいぶん たまる' },
     ],
     gadget: [
       { id: 'x0', name: 'なし', w: 0, lv: 0, tip: 'かるい' },
@@ -55,7 +58,7 @@
 
   // くみあわせた せいのう（コースの くせ も かける: こおり＝すべる / うちゅう＝ふわふわ）
   GP.stats = function (build, course) {
-    const s = { spd: 100, acc: 100, grip: 100, stb: 100, w: 0, dash: 0, boost: 1.34, spring: 1, climb: 1 };
+    const s = { spd: 100, acc: 100, grip: 100, stb: 100, w: 0, dash: 0, boost: 1.34, spring: 1, climb: 1, chg: 1 };
     for (const slot of GP.SLOTS) {
       const p = find(slot, build[slot]);
       s.spd *= (p.spd || 100) / 100;
@@ -67,6 +70,7 @@
       if (p.boost) s.boost = p.boost;
       if (p.spring) s.spring = p.spring;
       if (p.climb) s.climb = p.climb;
+      if (p.chg) s.chg = p.chg;
     }
     if (course) { s.grip *= course.grip || 1; s.stb *= course.stb || 1; }
     // おもいと かそくが にぶり、のぼりで つらい
@@ -156,6 +160,43 @@
         { k: 'straight', len: 170, fit: true }, { k: 'curve', ang: 90, r: 60 },
       ],
     },
+    // ---- だい2グランプリ（11/21 ついか）。boost=かそくいた（ただで はやく なる。そのあとの カーブが あぶない） ----
+    {
+      id: 'c7', name: 'よるの まち', theme: 'night', base: 'town', laps: 2, hint: 'かそくいたで はやく なる。その あとに きを つけて',
+      reward: ['g4'], goldReward: [], goldGift: 'shape1',
+      rivals: rivals([B('m4', 'g2', 't4', 'w2', 'b1', 'x1'), { segs: { 0: 'dash' }, rules: [{ kind: 'curve', act: 'brake' }] }],
+        [B('m2', 'g2', 't4', 'w2', 'b1', 'x1'), { segs: { 0: 'dash' } }],
+        [B('m3', 'g2', 't2', 'w2', 'b1', 'x1'), { rules: [{ kind: 'curve', act: 'brake' }] }]),
+      segs: [
+        { k: 'straight', len: 200 }, { k: 'boost', len: 140 }, { k: 'curve', ang: 90, r: 64 },
+        { k: 'jump', len: 120 }, { k: 'curve', ang: 90, r: 64 },
+        { k: 'straight', len: 200, fit: true }, { k: 'curve', ang: 90, r: 64 },
+        { k: 'bump', len: 120, fit: true }, { k: 'curve', ang: 90, r: 64 },
+      ],
+    },
+    {
+      id: 'c8', name: 'かざんの しま', theme: 'lava', base: 'mount', laps: 2, grip: 0.93, hint: 'さかの あとに かそくいた。ためるが きく',
+      reward: ['w4'], goldReward: ['b4'], unlockRule2: true,
+      rivals: rivals([B('m3', 'g4', 't4', 'w2', 'b2', 'x1'), { segs: { 4: 'dash' }, rules: [{ kind: 'curve', act: 'brake' }] }],
+        [B('m3', 'g2', 't4', 'w2', 'b1', 'x1'), { segs: { 4: 'dash' } }],
+        [B('m2', 'g2', 't2', 'w2', 'b1', 'x1'), { rules: [{ kind: 'curve', act: 'brake' }] }]),
+      segs: [
+        { k: 'boost', len: 140 }, { k: 'slope', len: 200 }, { k: 'curve', ang: 180, r: 62 },
+        { k: 'bump', len: 120 }, { k: 'straight', len: 120 }, { k: 'boost', len: 100, fit: true }, { k: 'curve', ang: 180, r: 62 },
+      ],
+    },
+    {
+      id: 'c9', name: 'ゆうやけの ゆきやま', theme: 'sky', base: 'ice', laps: 2, stb: 0.92, hint: 'さいごの コース。ぜんぶの わざを つかおう', final: true,
+      reward: [], gift: 'shape2', goldReward: [], goldGift: 'gold',
+      rivals: rivals([B('m4', 'g4', 't4', 'w4', 'b2', 'x1'), { segs: { 0: 'dash', 6: 'dash' }, rules: [{ kind: 'curve', act: 'brake' }] }],
+        [B('m3', 'g4', 't4', 'w2', 'b1', 'x1'), { segs: { 6: 'dash' }, rules: [{ kind: 'curve', act: 'brake' }] }],
+        [B('m2', 'g2', 't4', 'w2', 'b1', 'x1'), { rules: [{ kind: 'curve', act: 'brake' }] }]),
+      segs: [
+        { k: 'boost', len: 280 }, { k: 'curve', ang: 180, r: 58 }, { k: 'curve', ang: -180, r: 58 },
+        { k: 'curve', ang: 180, r: 58 }, { k: 'slope', len: 110 }, { k: 'jump', len: 110 }, { k: 'straight', len: 120, fit: true },
+        { k: 'curve', ang: 90, r: 66 }, { k: 'bump', len: 130, fit: true }, { k: 'curve', ang: 90, r: 66 },
+      ],
+    },
   ];
   if (TRK) GP.COURSES.forEach(c => TRK.finalize(c));
   // はじめに もっている ぶひん
@@ -173,21 +214,24 @@
   // ---------- さくせん（プログラム）を くかんごとの めいれいに なおす ----------
   // prog = { segs: {くかんばんごう: 'dash'|'brake'}, rules: [{kind:'curve', act:'brake'}] }
   // ①くかんに じかに おいた めいれいが さき ②なければ「もし〜なら」の きまり ③ダッシュは でんちの かずまで
-  GP.resolve = function (course, prog, dashMax) {
+  // めいれい: dash ダッシュ / brake ゆっくり / charge ためる（その くかんは おそいが、あとで つかえる ダッシュが chg かい ふえる）
+  GP.resolve = function (course, prog, dashMax, chg) {
     prog = prog || {};
     if (!prog.segs && !prog.rules) prog = { segs: prog };
-    const direct = prog.segs || {}, rules = prog.rules || [];
+    const direct = prog.segs || {}, rules = (prog.rules || []).filter(q => q && q.kind && q.act);
     const out = course.segs.map(() => null);
-    let left = dashMax;
+    let left = dashMax; chg = chg || 1;
     course.segs.forEach((s, i) => {
       if (direct[i] === 'brake') out[i] = 'brake';
+      else if (direct[i] === 'charge') { out[i] = 'charge'; left += chg; }
       else if (direct[i] === 'dash' && left > 0) { out[i] = 'dash'; left--; }
     });
     course.segs.forEach((s, i) => {
       if (direct[i]) return;
-      const r = rules.find(q => q && q.kind === s.k && q.act);
+      const r = rules.find(q => q.kind === s.k);          // うえの きまりが さき
       if (!r) return;
       if (r.act === 'brake') out[i] = 'brake';
+      else if (r.act === 'charge') { out[i] = 'charge'; left += chg; }
       else if (r.act === 'dash' && left > 0) { out[i] = 'dash'; left--; }
     });
     return out;
@@ -197,7 +241,7 @@
   GP.simulate = function (build, course, prog, opt) {
     opt = opt || {};
     const s = GP.stats(build, course);
-    const cmds = GP.resolve(course, prog, s.dash);
+    const cmds = GP.resolve(course, prog, s.dash, s.chg);
     const dt = 1 / 60, laps = course.laps || 1, BRAKE = 0.9;
     let v = 0, t = 0, dist = 0, frame = 0;
     const log = [], events = [], segInfo = [];
@@ -207,18 +251,20 @@
       for (let i = 0; i < course.segs.length; i++) {
         const seg = course.segs[i], cmd = cmds[i];
         const safe = GP.safeSpeed(seg, s), risky = GP.risky(seg.k);
-        const top = seg.k === 'slope' ? s.slopeV : s.spd;      // この くかんで だせる はやさ
-        const dash = cmd === 'dash', brake = cmd === 'brake';
+        const top = seg.k === 'slope' ? s.slopeV : seg.k === 'boost' ? s.spd * 1.3 : s.spd;      // この くかんで だせる はやさ（かそくいた は ただで はやい）
+        const dash = cmd === 'dash', charge = cmd === 'charge', brake = cmd === 'brake' || charge;
+        if (charge) events.push({ type: 'charge', t, lap, seg: i });
         const vIn = v, tIn = t;
         let over = false, ratio = 1, vmax;
         if (dash) events.push({ type: 'dash', t, lap, seg: i, good: !risky });
         if (brake && risky) {
           // ゆっくり: この くかんを しんちょうに とおる（ふくらまないが、すこし おそい）
-          v = Math.min(v, safe * BRAKE); vmax = Math.min(s.spd, safe * BRAKE);
-          events.push({ type: 'brake', t, lap, seg: i });
+          const bk = charge ? 0.74 : BRAKE;       // ためる は ゆっくり より おそい（かわりに ダッシュが たまる）
+          v = Math.min(v, safe * bk); vmax = Math.min(s.spd, safe * bk);
+          if (!charge) events.push({ type: 'brake', t, lap, seg: i });
         } else if (brake) {
-          vmax = top * 0.8;                       // まっすぐや さかで ゆっくりは ただの そん
-          events.push({ type: 'brake', t, lap, seg: i, waste: true });
+          vmax = top * (charge ? 0.7 : 0.8);      // まっすぐや さかで ゆっくりは ただの そん（ためる なら ダッシュが たまる）
+          if (!charge) events.push({ type: 'brake', t, lap, seg: i, waste: true });
         } else {
           if (risky && v > safe * 1.03) { over = true; ratio = v / safe; }
           if (risky && dash) { over = true; ratio = Math.max(ratio, 1.22); }
@@ -262,6 +308,9 @@
     c4: { gold: 22.1, rival: [23.4, 24.6, 25.8] },
     c5: { gold: 30.0, rival: [31.2, 32.8, 34.5] },
     c6: { gold: 25.9, rival: [26.4, 27.6, 29.0] },
+    c7: { gold: 22.6, rival: [23.5, 24.6, 25.9] },      // _tools/gp_tune2.js で きめた
+    c8: { gold: 20.1, rival: [20.9, 21.9, 23.1] },
+    c9: { gold: 27.4, rival: [28.4, 29.7, 31.4] },
   };
   GP.applyTune = function () {
     GP.COURSES.forEach(c => {

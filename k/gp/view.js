@@ -64,11 +64,16 @@
   }
   function seg(a, b, col, lw, cap) { c.strokeStyle = col; c.lineWidth = lw; c.lineCap = cap || 'butt'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); c.lineCap = 'butt'; }
 
-  const LEAD = [[-HL, HWD], [HL - 6, HWD], [HL, HWD * 0.45], [HL, -HWD * 0.45], [HL - 6, -HWD], [-HL, -HWD]];
+  // せんとうの かたち（build.shape）: 0 ふつう / 1 とっきゅう / 2 しんかんせん。[ほそく なりはじめ, さきっぽ, さきっぽの はば]
+  const NOSE = [[6, 0, 0.45], [9, 2.5, 0.34], [12, 5.5, 0.22]];
+  const LEADS = NOSE.map(([n, tip, w]) => [[-HL, HWD], [HL + tip - n, HWD], [HL + tip, HWD * w], [HL + tip, -HWD * w], [HL + tip - n, -HWD], [-HL, -HWD]]);
+  const LEAD = LEADS[0];
   const REAR = [[-HL, HWD], [HL, HWD], [HL, -HWD], [-HL, -HWD]];
 
   function car(q, lead, tr, t) {
-    const b = tr.build, col = tr.color, shape = lead ? LEAD : REAR, n = shape.length, PC = window.GPT.PCOL;
+    const b = tr.build, sp = b.shape === 1 || b.shape === 2 ? b.shape : 0, shin = sp === 2;
+    const col = shin ? '#f2f4f8' : tr.color, trim = shin ? tr.color : '#f3ead2';      // しんかんせんは しろい しゃたいに じぶんの いろの おび
+    const shape = lead ? LEADS[sp] : REAR, n = shape.length, PC = window.GPT.PCOL, [nl, tip, nw] = NOSE[sp];
     const ub = b.tire === 't2' ? 2.8 : b.tire === 't3' ? 1.7 : 2.2;
     // かげ
     const so = 1.5 + q.air * 0.4;
@@ -88,7 +93,7 @@
       band(q, A, B, 0, 1, Z0, Z1, cf); c.strokeStyle = cf; c.lineWidth = 0.25; c.stroke();
       band(q, A, B, 0, 1, Z0, ub, '#262c38');
       if (Math.abs(B[0] - A[0]) > 8) {
-        band(q, A, B, 0, 1, 3.5, 4.4, '#f3ead2');
+        band(q, A, B, 0, 1, shin ? 3.1 : 3.5, shin ? 4.9 : 4.4, trim);
         band(q, A, B, 0.07, 0.93, 5.5, 8.4, '#22304a');
         band(q, A, B, 0.07, 0.93, 7.5, 8.4, 'rgba(160,210,240,0.28)');
         for (let k = 1; k < 4; k++) { const m = mix(A, B, 0.07 + 0.86 * k / 4); seg(PT(q, m[0], m[1], 5.5), PT(q, m[0], m[1], 8.4), cf, 0.55); }
@@ -102,18 +107,19 @@
     }
     // やね
     path(shape.map(s => PT(q, s[0], s[1], Z1))); c.fillStyle = sh(col, 0.2); c.fill(); c.strokeStyle = sh(col, -0.5); c.lineWidth = 0.3; c.stroke();
-    tq(q, -HL + 0.8, lead ? HL - 8 : HL - 0.8, -1.5, 1.5, Z1 + 0.02, '#f3ead2');                     // やねの せん
+    tq(q, -HL + 0.8, lead ? HL + tip - nl - 2 : HL - 0.8, -1.5, 1.5, Z1 + 0.02, trim);                     // やねの せん
     if (!lead && b.gadget !== 'x2') tq(q, -5.4, 0.6, -2.6, 2.6, Z1 + 0.7, '#8a95a8', '#4a5468', 0.25);
     if (lead) {
-      path([PT(q, HL - 7.6, HWD * 0.8, Z1), PT(q, HL - 0.9, HWD * 0.36, Z1), PT(q, HL - 0.9, -HWD * 0.36, Z1), PT(q, HL - 7.6, -HWD * 0.8, Z1)]);
+      const xa = HL + tip - nl - 1.6, xb = HL + tip - 0.9;
+      path([PT(q, xa, HWD * 0.8, Z1), PT(q, xb, HWD * nw * 0.8, Z1), PT(q, xb, -HWD * nw * 0.8, Z1), PT(q, xa, -HWD * 0.8, Z1)]);
       c.fillStyle = '#1b2740'; c.fill();
-      seg(PT(q, HL - 6.6, HWD * 0.5, Z1), PT(q, HL - 2, HWD * 0.24, Z1), 'rgba(190,225,245,0.55)', 0.7, 'round');
+      seg(PT(q, xa + 1, HWD * 0.5, Z1), PT(q, xb - 1.1, HWD * nw * 0.5, Z1), 'rgba(190,225,245,0.55)', 0.7, 'round');
       const mc = PC[b.motor];                                   // モーターの はこ
       tq(q, -4.6, 1.2, -2.7, 2.7, Z1 + 0.05, sh(mc, -0.55)); tq(q, -4.6, 1.2, -2.7, 2.7, Z1 + 1.4, mc, sh(mc, -0.5), 0.3);
       if (b.motor === 'm4') for (const v of [-1.5, 1.5]) seg(PT(q, -8, v, Z1 + 0.6), PT(q, -5, v, Z1 + 1.2), '#c9d2e0', 1, 'round');
       if (b.motor === 'm3') tq(q, -3.4, 0, -1.5, 1.5, Z1 + 1.45, '#e8ecf3');
     } else {
-      const nb = +b.battery[1] || 1;                            // でんち
+      const nb = GP.find('battery', b.battery).dash || 1;                            // でんち
       for (let i = 0; i < nb; i++) { const v = (i - (nb - 1) / 2) * 3; tq(q, 5.2, 8.6, v - 1.1, v + 1.1, Z1 + 0.05, '#1d5a37'); tq(q, 5.2, 8.6, v - 1.1, v + 1.1, Z1 + 0.9, '#6fd391', '#1d5a37', 0.25); }
       if (b.gadget === 'x2') {                                  // ロケット
         const h = Z1 + 1.9;

@@ -57,7 +57,7 @@
     const fit = V.fit(sc);
     R = {
       course, sc, trk, me, runs, fit, N: course.segs.length, t: 0, phase: 'intro', pt: 0, lamp: 0, speed: 1, ei: 0,
-      pop: null, banner: null, done: false, ft: 0, cam: { X: fit.X, Y: fit.Y, zoom: fit.zoom },
+      pop: null, banner: null, done: false, ft: 0, rank: 4, cam: { X: fit.X, Y: fit.Y, zoom: fit.zoom },
     };
     for (const o of runs) step(o, 0);
     G.setScreen('race'); K.handlers.down = null; V.clearFx();
@@ -92,7 +92,12 @@
         else if (e.type === 'dash' && e.good) { pop('ダッシュ！', '#e2562f'); K.tone(300, 0, 0.5, 'sawtooth', 0.06, 900); }
         else if (e.type === 'over') { pop(k === 'curve' ? 'ふくらんだ！' : 'ぐらついた！', '#c9762a'); K.tone(700, 0, 0.35, 'triangle', 0.06, 380); }
         else if (e.type === 'brake' && !e.waste) pop('ゆっくり', '#2f7fc4');
+        else if (e.type === 'charge') { pop('ためた！', '#2f9a66'); K.tone(440, 0, 0.3, 'sine', 0.07, 880); }
       }
+      // ぬいた しゅんかん（じゅんいが あがったら しらせる）
+      const key = o => o.fin ? 1e6 - o.res.time : o.d, rk = 1 + R.runs.filter(o => !o.me && key(o) > key(me)).length;
+      if (rk < R.rank && R.t > 1.5 && !me.fin) { pop(rk === 1 ? '1いに なった！' : 'ぬいた！', '#d9a520'); for (let i = 0; i < 3; i++) K.tone([659, 784, 1047][i], i * 0.07, 0.2, 'triangle', 0.1); }
+      R.rank = rk;
       if (!me.fin) K.runSound(sd, me.v / 55);
       const a = aim(me.d - 14 + clamp(me.v * 0.2, 0, 26)), kp = Math.min(1, dt * 5);
       cam.X += (a[0] - cam.X) * kp; cam.Y += (a[1] - cam.Y) * kp;
@@ -109,7 +114,8 @@
     if (!R) return;
     const me = R.me, cam = R.cam, course = R.course, run = R.phase === 'run';
     V.begin(R.sc, cam); V.trains(R.sc, R.runs, t, run ? dt * R.speed : 0); V.fx(dt); V.end();
-    if (me.dash && me.q) V.speedLines(t, 1, Math.atan2(me.q.fy * KY, me.q.fx));
+    const onBoost = run && !me.fin && course.segs[me.seg] && course.segs[me.seg].k === 'boost' && !me.brake;
+    if ((me.dash || onBoost) && me.q) V.speedLines(t, me.dash ? 1 : 0.6, Math.atan2(me.q.fy * KY, me.q.fx));
     // ---- うえ: やめる・じゅんい・なんしゅうめ・じかん・ちず ----
     K.button(16, 16, 128, 62, 'やめる', '#55637c', () => { R = null; G.toPlan(); }, { size: 29 });
     const key = o => o.fin ? 1e6 - o.res.time : o.d;
@@ -161,15 +167,21 @@
     const star = 1 + (first ? 1 : 0) + (gold ? 1 : 0), got = [];
     S.star[co.id] = Math.max(S.star[co.id] || 0, star);
     const give = ids => (ids || []).forEach(id => { if (!S.owned.includes(id)) { S.owned.push(id); S.fresh.push(id); got.push(id); } });
-    let ruleNew = false, sticker = null;
+    let ruleNew = false, sticker = null; const extra = [];      // extra = ぶひん いがいの ごほうび
+    const gift = g => {
+      if (g === 'shape1' || g === 'shape2') { const n = +g.slice(5); if (!S.shapes.includes(n)) { S.shapes.push(n); extra.push({ kind: 'shape', n, name: G.SHAPENAME[n] }); } }
+      if (g === 'gold' && !S.goldColor) { S.goldColor = true; extra.push({ kind: 'gold', name: 'きんいろ' }); }
+    };
     if (first) {
       if (!S.done.includes(co.id)) S.done.push(co.id);
-      give(co.reward);
+      give(co.reward); gift(co.gift);
       if (co.unlockRule && !S.rule) { S.rule = true; ruleNew = true; }
+      if (co.id === 'c3' && !S.charge) { S.charge = true; extra.push({ kind: 'charge', name: 'ためる' }); }
+      if (co.unlockRule2 && !S.rule2) { S.rule2 = true; extra.push({ kind: 'rule2', name: 'きまり 2つ' }); }
       S.tries[co.id] = 0;
       sticker = K.addSticker('でんしゃ グランプリ');
     } else S.tries[co.id] = (S.tries[co.id] || 0) + 1;
-    if (gold) { if (!S.gold.includes(co.id)) S.gold.push(co.id); give(co.goldReward); }
+    if (gold) { if (!S.gold.includes(co.id)) S.gold.push(co.id); give(co.goldReward); gift(co.goldGift); }
     // つぎに ためすと よい こと
     const ov = me.res.events.filter(e => e.type === 'over'), cmds = me.res.cmds;
     G.lastOver[co.id] = [...new Set(ov.map(e => e.seg))];
@@ -183,7 +195,7 @@
       else hint = first ? 'ぶひんを かえて きんの タイムを ねらおう' : 'ぶひんを かえて みよう';
     }
     G.save();
-    RES = { rank, first, gold, time, best: S.best[co.id], newBest: newBest && !!old, star, got, ruleNew, sticker, hint, order };
+    RES = { rank, first, gold, time, best: S.best[co.id], newBest: newBest && !!old, star, got, ruleNew, extra, sticker, hint, order };
     showResult();
   }
 
@@ -251,10 +263,21 @@
           K.text(o.name, 790, y + 29, 30, o.me ? D.GOLD : D.INK, 'left', null);
           K.text(o.res.time.toFixed(1), 1212, y + 29, 30, o.me ? D.GOLD : D.INK, 'right', null);
         });
-        if (res.got.length || res.ruleNew) {
-          K.text('あたらしい ぶひん', 664, 328, 28, '#ffd9a0', 'left', null);
-          res.got.forEach((id, j) => item(730 + j * 140, id, t, false));
-          if (res.ruleNew) { const x = 730 + res.got.length * 140; D.cmdChip('brake', x - 62, 352, 124, 84); K.text('きまり', x, 456, 28, D.INK, 'center', null); }
+        if (res.got.length || res.ruleNew || res.extra.length) {
+          K.text(res.got.length ? 'あたらしい ぶひん' : 'あたらしく つかえる', 664, 328, 28, '#ffd9a0', 'left', null);
+          const stp = res.extra.length ? 180 : 140;           // なまえが ながい ごほうびが ある ときは あいだを あける
+          res.got.forEach((id, j) => item(730 + j * stp, id, t, false));
+          let n = res.got.length;
+          if (res.ruleNew) { const x = 730 + n++ * stp; D.cmdChip('brake', x - 62, 352, 124, 84); K.text('きまり', x, 456, 28, D.INK, 'center', null); }
+          for (const e of res.extra) {
+            const x = 730 + n++ * stp;
+            K.rr(x - 62, 352, 124, 84, 10, 'rgba(8,12,20,0.5)', D.GOLD, 2.5);
+            if (e.kind === 'charge') D.cmdIcon('charge', x, 394, 1.5);
+            else if (e.kind === 'rule2') { D.cmdIcon('brake', x - 24, 394, 0.9); D.cmdIcon('dash', x + 26, 394, 0.9); }
+            else if (e.kind === 'shape') T.nose(x, 396, e.n, G.myColor(), 1.25);
+            else if (e.kind === 'gold') K.rr(x - 40, 370, 80, 48, 10, G.GOLDC, '#8a5a00', 3);
+            K.text(e.name, x, 456, 28, D.INK, 'center', null);
+          }
         } else if (want.length) {
           K.text('1いに なると もらえる', 664, 328, 28, D.SUB, 'left', null);
           want.forEach((id, j) => item(730 + j * 140, id, t, true));

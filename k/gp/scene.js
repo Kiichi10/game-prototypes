@@ -17,6 +17,10 @@
     ice: { g1: '#e6f2f8', g2: '#bcd8ea', bed: '#aee0f2', bed2: '#8ccbe5', wallA: '#3f7fc8', wallB: '#ffffff', rail: '#7f9fbe', tie: '#5d8fb5', skirt: '#7fb4d2', pit: '#2f6fae' },
     mount: { g1: '#93ab63', g2: '#6d8a4d', bed: '#e6cfa6', bed2: '#cdb086', wallA: '#c96a28', wallB: '#f6ecd4', rail: '#96989c', tie: '#6b4f3a', skirt: '#a98660', pit: '#3d7fb0' },
     sand: { g1: '#ecd197', g2: '#d5b06c', bed: '#f4ebd6', bed2: '#dccdaa', wallA: '#3f8f66', wallB: '#fbf4de', rail: '#96989c', tie: '#8a6a48', skirt: '#c9ab78', pit: '#3f8fb5' },
+    // 11/21 ついか（base の くにの けしきを いろちがいで つかう）
+    night: { g1: '#39456b', g2: '#262f52', bed: '#c9cfe6', bed2: '#a9b1d0', wallA: '#ffcf4a', wallB: '#2a3358', rail: '#aab4d0', tie: '#56608a', skirt: '#59638c', pit: '#27407a' },
+    lava: { g1: '#7a5648', g2: '#553a32', bed: '#e2c7a6', bed2: '#c7a37e', wallA: '#e2562f', wallB: '#2b2422', rail: '#a39a94', tie: '#5a3f33', skirt: '#8a5f48', pit: '#e2562f' },
+    sky: { g1: '#ffe9dc', g2: '#f7bfae', bed: '#fff6c9', bed2: '#f3dc9a', wallA: '#e2562f', wallB: '#ffffff', rail: '#a99aa8', tie: '#b98a78', skirt: '#e0b8a8', pit: '#f08a6a' },
     space: { g1: '#1c2247', g2: '#0d1028', bed: '#343f7c', bed2: '#28316a', wallA: '#ff5fb0', wallB: '#5fe0ff', rail: '#c6d0ff', tie: '#5562ad', skirt: '#1d2450', pit: '#070919' },
   };
 
@@ -310,6 +314,7 @@
       let col = Math.floor(pa.d / 21) % 2 ? th.bed : shade(th.bed, -0.035);
       if (pa.k === 'bump') col = shade(th.bed2, clamp((q.zb - q.za) * 0.22, -0.2, 0.25));
       else if (pa.k === 'slope') col = shade(th.bed, clamp((q.zb - q.za) * 0.5 - 0.04, -0.18, 0.12));
+      else if (pa.k === 'boost') col = Math.floor(pa.d / 7) % 2 ? '#ffd23f' : '#ff9a2a';      // かそくいた（きいろと だいだいの しま）
       else if (pa.k === 'jump') col = (pa.u > 0.17 && pa.u < 0.28) || (pa.u >= 0.6 && pa.u < 0.69) ? (Math.floor(pa.d / 3.4) % 2 ? '#f2c230' : '#2b2f38') : shade(th.bed, pa.u < 0.28 ? 0.08 : -0.1);
       poly(g, [Q(a, 'L', q.za), Q(b, 'L', q.zb), Q(b, 'R', q.zb), Q(a, 'R', q.za)], col, col, 0.5);
     }
@@ -387,9 +392,10 @@
     const g = cv.getContext('2d');
     g.setTransform(ps, 0, 0, ps, -X0 * ps, -Y0 * ps);
     const detail = ps >= 1.3;
-    drawGround(g, th, course.theme, X0, Y0, X1, Y1, rng(hash(course.id)), detail);
-    drawScenery(g, course.theme, th, trk, X0, Y0, X1, Y1, rng(hash(course.id) + 5), detail);
-    drawTrack(g, trk, th, course.theme, detail);
+    const base = course.base || course.theme;            // けしきの かたちは base の くにの ものを つかう
+    drawGround(g, th, base, X0, Y0, X1, Y1, rng(hash(course.id)), detail);
+    drawScenery(g, base, th, trk, X0, Y0, X1, Y1, rng(hash(course.id) + 5), detail);
+    drawTrack(g, trk, th, base, detail);
     // おおきい えは 1まいだけ のこす（メモリを つかいすぎない）
     if (ps >= 2) for (const k in cache) if (cache[k].ps >= 2) delete cache[k];
     return (cache[key] = { cv, ps, X0, Y0, X1, Y1, trk, th, course });
