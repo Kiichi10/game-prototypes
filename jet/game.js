@@ -260,7 +260,7 @@
     // おもい ときは き を へらす
     acc += dt; cnt++;
     if (cnt >= 90) { const avg = acc / cnt; acc = 0; cnt = 0; G.fps = Math.round(1 / avg);
-      if (avg > 0.027 && !Q.get('noadapt')) { if (G.treeFrac > 0.35) G.treeFrac *= 0.72; else if (G.lowH > 200) { G.lowH = 200; resize(); } } }
+      if (avg > 0.038 && !Q.get('noadapt')) { if (G.treeFrac > 0.35) G.treeFrac *= 0.72; else if (G.lowH > 200) { G.lowH = 200; resize(); } } }
   }
 
   resize();
