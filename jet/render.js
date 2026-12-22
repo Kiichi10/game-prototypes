@@ -7,13 +7,15 @@
   function prog(vs, fs) {
     const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh);
       if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) + '\n' + s.split('\n').slice(0, 6).join('\n')); return sh; };
-    const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
+    const p = gl.createProgram(); RES.p.push(p); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const u = {}; const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
     for (let i = 0; i < n; i++) { const inf = gl.getActiveUniform(p, i); u[inf.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, inf.name); }
     return { p, u, a: name => gl.getAttribLocation(p, name) };
   }
-  function buf(data, target, usage) { const b = gl.createBuffer(); target = target || gl.ARRAY_BUFFER; gl.bindBuffer(target, b); gl.bufferData(target, data, usage || gl.STATIC_DRAW); return b; }
+  const RES = { b: [], v: [], t: [], p: [] };
+  function buf(data, target, usage) { const b = gl.createBuffer(); RES.b.push(b); target = target || gl.ARRAY_BUFFER; gl.bindBuffer(target, b); gl.bufferData(target, data, usage || gl.STATIC_DRAW); return b; }
+  function vao_() { const v = gl.createVertexArray(); RES.v.push(v); return v; }
   function attr(pr, name, size, stride, off, div) {
     const l = pr.a(name); if (l < 0) return;
     gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, size, gl.FLOAT, false, stride * 4, off * 4);
@@ -94,14 +96,16 @@
     return m.finish();
   }
 
-  R.init = function (canvas, opt) {
-    gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
-    if (!gl) throw new Error('webgl2');
-    R.gl = gl;
+  // ばめんを よみこむ（まえの ぶんは すてる）
+  R.load = function (canvas, T, opt) {
+    if (!gl) { gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' }); if (!gl) throw new Error('webgl2'); R.gl = gl; }
+    RES.b.forEach(x => gl.deleteBuffer(x)); RES.v.forEach(x => gl.deleteVertexArray(x)); RES.t.forEach(x => gl.deleteTexture(x)); RES.p.forEach(x => gl.deleteProgram(x));
+    RES.b.length = RES.v.length = RES.t.length = RES.p.length = 0;
+    S.build(T);
     for (const k of ['sky', 'ter', 'tree', 'sea', 'jet', 'pt', 'line']) P[k] = prog(S[k + 'V'], S[k + 'F']);
 
     // そら
-    R.skyVao = gl.createVertexArray(); gl.bindVertexArray(R.skyVao);
+    R.skyVao = vao_(); gl.bindVertexArray(R.skyVao);
     buf(new Float32Array([-1, -1, 3, -1, -1, 3])); attr(P.sky, 'aP', 2, 2, 0);
 
     // じめん
@@ -119,7 +123,7 @@
       if (Math.max(H[a], H[b], H[d], H[e]) < -14) continue;
       ti.push(a, d, b, b, d, e);
     }
-    R.terVao = gl.createVertexArray(); gl.bindVertexArray(R.terVao);
+    R.terVao = vao_(); gl.bindVertexArray(R.terVao);
     buf(tv); attr(P.ter, 'aP', 3, 6, 0); attr(P.ter, 'aN', 3, 6, 3);
     buf(new Uint32Array(ti), gl.ELEMENT_ARRAY_BUFFER); R.terCount = ti.length;
 
@@ -129,35 +133,35 @@
       const h = M.height(-W / 2 + (i + 0.5) / TS * W, -W / 2 + (j + 0.5) / TS * W);
       px[(j * TS + i) * 4] = Math.max(0, Math.min(255, (h + 120) / 240 * 255));
     }
-    R.hTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, R.hTex);
+    R.hTex = gl.createTexture(); RES.t.push(R.hTex); gl.bindTexture(gl.TEXTURE_2D, R.hTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, TS, TS, 0, gl.RGBA, gl.UNSIGNED_BYTE, px);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
     // うみ
-    R.seaVao = gl.createVertexArray(); gl.bindVertexArray(R.seaVao);
+    R.seaVao = vao_(); gl.bindVertexArray(R.seaVao);
     const E = 60000; buf(new Float32Array([-E, -E, E, -E, -E, E, E, -E, E, E, -E, E])); attr(P.sea, 'aP', 2, 2, 0);
 
     // き
-    const trees = M.trees(opt.trees); R.treeN = trees.length / 5;
-    R.treeVao = gl.createVertexArray(); gl.bindVertexArray(R.treeVao);
+    const trees = M.trees(opt.trees, T.kinds); R.treeN = trees.length / 5;
+    R.treeVao = vao_(); gl.bindVertexArray(R.treeVao);
     buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, -1, 1, 1, -1, 1])); attr(P.tree, 'aC', 2, 2, 0);
     buf(trees); attr(P.tree, 'aI', 4, 5, 0, 1); attr(P.tree, 'aK', 1, 5, 4, 1);
 
     // ひこうき・ミサイル
-    const mk = data => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); buf(data);
+    const mk = data => { const vao = vao_(); gl.bindVertexArray(vao); buf(data);
       attr(P.jet, 'aP', 3, 10, 0); attr(P.jet, 'aN', 3, 10, 3); attr(P.jet, 'aS', 3, 10, 6); attr(P.jet, 'aMat', 1, 10, 9); return { vao, n: data.length / 10 }; };
     R.jet = mk(jetMesh()); R.mis = mk(missileMesh());
 
     // つぶ
     R.PMAX = 1800; R.pData = new Float32Array(R.PMAX * 8);
-    R.ptVao = gl.createVertexArray(); gl.bindVertexArray(R.ptVao);
+    R.ptVao = vao_(); gl.bindVertexArray(R.ptVao);
     buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, -1, 1, 1, -1, 1])); attr(P.pt, 'aC', 2, 2, 0);
     R.pBuf = buf(R.pData, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); attr(P.pt, 'aP', 4, 8, 0, 1); attr(P.pt, 'aQ', 4, 8, 4, 1);
 
     // せん
     R.lData = new Float32Array(3 * 256);
-    R.lineVao = gl.createVertexArray(); gl.bindVertexArray(R.lineVao);
+    R.lineVao = vao_(); gl.bindVertexArray(R.lineVao);
     R.lBuf = buf(R.lData, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW); attr(P.line, 'aP', 3, 3, 0);
     gl.bindVertexArray(null);
   };

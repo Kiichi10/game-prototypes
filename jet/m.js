@@ -73,17 +73,18 @@
   M.vn = vn; M.fbm = fbm;
 
   // ---- しまの たかさ（うみ = 0）
+  M.off = [0, 0]; M.mt = 1; M.R = 3900;
   M.heightRaw = function (x, z) {
-    const R = 3900;
-    const d = Math.hypot(x, z) / R;
-    const w = fbm(x / 1500 + 11.3, z / 1500 + 4.7, 3);
+    const ox = M.off[0], oz = M.off[1];
+    const d = Math.hypot(x, z) / M.R;
+    const w = fbm(x / 1500 + 11.3 + ox, z / 1500 + 4.7 + oz, 3);
     const m = 1 - sstep(0.22, 1.0, d + (w - 0.5) * 1.1);
-    const e = fbm(x / 1000 + 2.1, z / 1000 + 8.4, 5);
+    const e = fbm(x / 1000 + 2.1 + ox, z / 1000 + 8.4 + oz, 5);
     const h = m * 1.0 + e * 0.75 - 0.93;
     if (h <= 0) return h * 260;
-    const r = 1 - Math.abs(2 * vn(x / 640 + 3.3, z / 640 + 7.1) - 1);
+    const r = 1 - Math.abs(2 * vn(x / 640 + 3.3 + ox, z / 640 + 7.1 + oz) - 1);
     const mt = sstep(0.16, 0.5, h);
-    return h * 170 + mt * (r * r * 560 + e * 150) + sstep(0, 0.05, h) * 4;
+    return h * 170 + mt * (r * r * 560 + e * 150) * M.mt + sstep(0, 0.05, h) * 4;
   };
 
   // ます に やきつけて つかう
@@ -116,7 +117,9 @@
   };
 
   // き を うえる → [x,y,z,おおきさ,しゅるい+ゆらぎ] ...
-  M.trees = function (count) {
+  // kinds = いろの くにの わりあい [さかい1, さかい2, さかい3]
+  M.trees = function (count, kinds) {
+    kinds = kinds || [0.26, 0.5, 0.74];
     const rnd = M.rng(20261222), out = [];
     let tries = 0;
     while (out.length < count * 5 && tries < count * 14) {
@@ -126,12 +129,12 @@
       if (h < 9 || h > 470) continue;
       const n = M.normalAt(x, z);
       if (n[1] < 0.73) continue;
-      const f = fbm(x / 520 + 31.7, z / 520 + 12.9, 3);
+      const f = fbm(x / 520 + 31.7 + M.off[0], z / 520 + 12.9 + M.off[1], 3);
       const dens = sstep(0.40, 0.56, f);
       if (rnd() > dens) continue;
       // いろの くに: あか・だいだい・き・みどり が かたまって はえる
       const zc = (fbm(x / 520 + 71.1, z / 520 + 44.3, 2) - 0.5) * 3.0 + 0.5 + (rnd() - 0.5) * 0.12;
-      let kind = zc < 0.26 ? 0 : zc < 0.5 ? 1 : zc < 0.74 ? 2 : 3;
+      let kind = zc < kinds[0] ? 0 : zc < kinds[1] ? 1 : zc < kinds[2] ? 2 : 3;
       if (rnd() < 0.30) kind = Math.floor(rnd() * 4);
       const sc = 6.5 + rnd() * 5.5 + (kind === 3 ? 1.5 : 0);
       out.push(x, h - sc * 0.2, z, sc, kind + rnd() * 0.98);

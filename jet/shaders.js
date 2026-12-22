@@ -4,6 +4,9 @@
   const HEAD = `#version 300 es
 precision highp float;
 `;
+  const S = {};
+  // T = いろの くみあわせ（ばめん ごと）
+  S.build = function (T) {
   const COMMON = `
 uniform vec3 uSun; uniform vec3 uCam; uniform float uT; uniform float uFog;
 float bayer(vec2 p){ int x=int(mod(p.x,4.0)); int y=int(mod(p.y,4.0)); int i=x+y*4;
@@ -19,12 +22,11 @@ float qs(float v,float n){ float q=clamp(v,0.,1.)*(n-1.); float i=floor(q); floa
 vec3 ramp3(vec3 a,vec3 b,vec3 c,float v){ float t=qd(v,3.)*2.; return t<.5?a:(t<1.5?b:c); }
 vec3 ramp4(vec3 a,vec3 b,vec3 c,vec3 d,float v){ float t=qd(v,4.)*3.; return t<.5?a:(t<1.5?b:(t<2.5?c:d)); }
 vec3 ramp5(vec3 a,vec3 b,vec3 c,vec3 d,vec3 e,float v){ float t=qd(v,5.)*4.; return t<.5?a:(t<1.5?b:(t<2.5?c:(t<3.5?d:e))); }
-const vec3 HAZE=${C('#c4a3c6')}; const vec3 HAZESUN=${C('#f6d3a0')};
+const vec3 HAZE=${C(T.haze[0])}; const vec3 HAZESUN=${C(T.haze[1])};
 vec3 fog(vec3 col, vec3 wp){ vec3 d=wp-uCam; float dist=length(d); float f=1.-exp(-dist*uFog);
   float s=pow(max(dot(normalize(vec3(d.x,0.,d.z)),normalize(vec3(uSun.x,0.,uSun.z))),0.),3.);
   return mix(col, mix(HAZE,HAZESUN,s), qd(f,8.)*0.92); }
 `;
-  const S = {};
 
   // ---- そら
   S.skyV = HEAD + `in vec2 aP; out vec2 vP; void main(){ vP=aP; gl_Position=vec4(aP,0.9999,1.); }`;
@@ -34,19 +36,20 @@ void main(){
   vec3 d=normalize(uF+vP.x*uTan.x*uR+vP.y*uTan.y*uU);
   float el=d.y;
   float sa=max(dot(normalize(d.xz),normalize(uSun.xz)),0.);
-  vec3 c0=mix(${C('#e9b2ac')},${C('#ffe9a8')},sa*sa);
-  vec3 c1=mix(${C('#b58cc0')},${C('#f5b98e')},sa*sa*sa);
-  vec3 c2=${C('#6a63a6')}; vec3 c3=${C('#4a4a8c')};
+  vec3 c0=mix(${C(T.sky[0])},${C(T.sky[1])},sa*sa);
+  vec3 c1=mix(${C(T.sky[2])},${C(T.sky[3])},sa*sa*sa);
+  vec3 c2=${C(T.sky[4])}; vec3 c3=${C(T.sky[5])};
   vec3 col;
   float t=clamp(el,0.,1.);
   if(el<0.0) col=mix(HAZE,HAZESUN,sa*sa*sa);
   else if(t<0.16) col=mix(c0,c1,qs(t/0.16,4.));
   else if(t<0.55) col=mix(c1,c2,qs((t-0.16)/0.39,5.));
   else col=mix(c2,c3,qs((t-0.55)/0.45,3.));
+  ${T.stars ? 'if(el>0.03){ vec2 sp=floor(d.xz/(el+0.25)*90.); if(hash(sp)>0.992) col=mix(col,vec3(1.,1.,0.92),0.5+0.5*step(0.5,hash(sp+3.))); }' : ''}
   // たいよう
   float ang=acos(clamp(dot(d,uSun),-1.,1.));
-  if(ang<0.19) col=mix(col,${C('#fff0b8')},qs(1.-ang/0.19,3.)*0.7);
-  if(ang<0.085) col=${C('#fffbe0')};
+  if(ang<0.19) col=mix(col,${C(T.sun[0])},qs(1.-ang/0.19,3.)*0.7);
+  if(ang<${(T.sunR||0.085).toFixed(3)}) col=${C(T.sun[1])};
   // くも（おおきな かたまり・ふちが あかるい）
   if(el>0.012){
     vec2 uv=d.xz/(el+0.13); uv.x*=0.6; uv+=vec2(uT*0.003,0.);
@@ -59,10 +62,10 @@ void main(){
       float n2=fbm((uv+sd*0.35)*0.42+3.7)*0.72+fbm((uv+sd*0.35)*1.9+8.1)*0.28;
       float edge=1.-smoothstep(0.0,0.10,dens);
       float lit=clamp(edge*0.55+(n-n2)*4.0+sa*0.30+0.12-el*0.35,0.,1.);
-      col=ramp4(${C('#54467c')},${C('#7a62a0')},${C('#c98aa8')},${C('#f9cba0')},lit);
+      col=ramp4(${C(T.cloud[0])},${C(T.cloud[1])},${C(T.cloud[2])},${C(T.cloud[3])},lit);
     } else {
       float st=fbm(vec2(uv.x*0.30,uv.y*2.4)+9.1);
-      if(st>0.60 && el>0.05) col=mix(col,${C('#f6cdc6')},0.5*qs((st-0.60)*8.,3.));
+      if(st>0.60 && el>0.05) col=mix(col,${C(T.cloud[4])},0.5*qs((st-0.60)*8.,3.));
     }
   }
   o=vec4(col,1.);
@@ -78,14 +81,14 @@ void main(){
   float n1=vnoise(vP.xz/140.), n2=vnoise(vP.xz/31.), n3=vnoise(vP.xz/9.);
   float l=dot(N,uSun)*.5+.5; l=l*0.9+N.y*0.12+(n2-.5)*.26+(n3-.5)*.14;
   float slope=1.-N.y; vec3 col;
-  if(h<5.+n2*7.){ col=ramp3(${C('#c59562')},${C('#e6c98a')},${C('#f8e9b6')},l+0.18); }
+  if(h<5.+n2*7.){ col=ramp3(${C(T.sand[0])},${C(T.sand[1])},${C(T.sand[2])},l+0.18); }
   else if(slope>0.27+n1*0.08 || h>470.+n1*120.){
     float st=sin(h*0.10+n1*6.)*.5+.5;
-    col=ramp5(${C('#372f50')},${C('#544871')},${C('#7a6b9b')},${C('#a898c4')},${C('#dccfe6')},l*0.85+st*0.22-0.05);
+    col=ramp5(${C(T.rock[0])},${C(T.rock[1])},${C(T.rock[2])},${C(T.rock[3])},${C(T.rock[4])},l*0.85+st*0.22-0.05);
   } else {
     float dry=vnoise(vP.xz/460.+7.3);
-    if(dry>0.60) col=ramp4(${C('#7d7436')},${C('#aba347')},${C('#d6cc60')},${C('#f0e890')},l);
-    else col=ramp4(${C('#3a6a47')},${C('#5c9247')},${C('#96bd50')},${C('#d0dc6c')},l);
+    if(dry>0.60) col=ramp4(${C(T.dry[0])},${C(T.dry[1])},${C(T.dry[2])},${C(T.dry[3])},l);
+    else col=ramp4(${C(T.grass[0])},${C(T.grass[1])},${C(T.grass[2])},${C(T.grass[3])},l);
   }
   o=vec4(fog(col,vP),1.);
 }`;
@@ -103,10 +106,10 @@ void main(){
   float nz=sqrt(max(0.,1.-r*r));
   vec3 N=normalize(uR*vC.x+uU*vC.y-uF*nz);
   float l=dot(N,uSun)*.30+.36+N.y*.46+(v-.5)*.16; vec3 col;
-  if(k<.5) col=ramp4(${C('#6e1f36')},${C('#b3302f')},${C('#e4563a')},${C('#f9925a')},l);
-  else if(k<1.5) col=ramp4(${C('#84361f')},${C('#cb6222')},${C('#f29230')},${C('#ffc65c')},l);
-  else if(k<2.5) col=ramp4(${C('#8c661c')},${C('#d19f27')},${C('#f4d146')},${C('#fff29a')},l);
-  else col=ramp4(${C('#21503f')},${C('#3a7a46')},${C('#69a94b')},${C('#aed564')},l);
+  if(k<.5) col=ramp4(${C(T.tree[0])},${C(T.tree[1])},${C(T.tree[2])},${C(T.tree[3])},l);
+  else if(k<1.5) col=ramp4(${C(T.tree[4])},${C(T.tree[5])},${C(T.tree[6])},${C(T.tree[7])},l);
+  else if(k<2.5) col=ramp4(${C(T.tree[8])},${C(T.tree[9])},${C(T.tree[10])},${C(T.tree[11])},l);
+  else col=ramp4(${C(T.tree[12])},${C(T.tree[13])},${C(T.tree[14])},${C(T.tree[15])},l);
   o=vec4(fog(col,vP),1.);
 }`;
 
@@ -122,9 +125,9 @@ void main(){
   float w2=vnoise(vP.xz/210.-vec2(uT*.05,0.));
   float shore=d-(sin(uT*1.2+w*6.3)*1.6+2.8);
   vec3 col;
-  if(shore<0.) col=${C('#ffffff')};
+  if(shore<0.) col=${C(T.foam)};
   else { float v=pow(clamp((d+(w-.5)*8.)/62.,0.,1.),0.45)*0.88+w2*0.15;
-    col=ramp5(${C('#93e2d2')},${C('#52b6c4')},${C('#2a7ab6')},${C('#1d519c')},${C('#16367c')},v); }
+    col=ramp5(${C(T.sea[0])},${C(T.sea[1])},${C(T.sea[2])},${C(T.sea[3])},${C(T.sea[4])},v); }
   // きらめき
   vec3 V=normalize(uCam-vP);
   vec3 Nw=normalize(vec3((vnoise(vP.xz/38.+uT*.5)-.5)*.55,1.,(vnoise(vP.zx/38.-uT*.4)-.5)*.55));
@@ -132,7 +135,7 @@ void main(){
   float dist=length(uCam-vP);
   vec2 cs=vec2(22.,6.)*max(1.,dist/900.);
   float hs=hash(floor(vP.xz/cs)+floor(uT*2.5)*.37);
-  if(hs>0.988-min(sp,1.)*0.30) col=mix(${C('#e4f8ff')},${C('#fff4c8')},clamp(sp*2.,0.,1.));
+  if(hs>0.988-min(sp,1.)*0.30) col=mix(${C(T.glint[0])},${C(T.glint[1])},clamp(sp*2.,0.,1.));
   o=vec4(fog(col,vP),1.);
 }`;
 
@@ -180,6 +183,8 @@ void main(){
   // ---- せん
   S.lineV = HEAD + `in vec3 aP; uniform mat4 uVP; void main(){ gl_Position=uVP*vec4(aP,1.); }`;
   S.lineF = HEAD + `out vec4 o; uniform vec4 uCol; void main(){ o=uCol; }`;
+
+  };
 
   window.S = S;
 })();

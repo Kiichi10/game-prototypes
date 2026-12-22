@@ -5,7 +5,7 @@
   const touch = matchMedia('(pointer: coarse)').matches;
   const Q = new URLSearchParams(location.search);
   const G = window.__J = {
-    state: 'load', t: 0, view: 0, score: 0, touch, marks: [], radar: [], msg: null, stick: null, fireFlash: 0, boost: false,
+    state: 'load', t: 0, view: 0, score: 0, stage: 0, goal: 5, save: SV.load(), saved: 0, clearT: 0, touch, marks: [], radar: [], msg: null, stick: null, fireFlash: 0, boost: false,
     lowH: +(Q.get('h') || (touch ? 240 : 270)), treeFrac: 1, auto: Q.get('auto') === '1',
     pl: { p: [0, 330, -3300], yaw: 0, pitch: 0, roll: 0, spd: 150, boostAmt: 0 },
     en: [], mis: [], pts: [], trail: [new Float32Array(3 * 48), new Float32Array(3 * 48)], trailN: 0, cool: 0,
@@ -14,6 +14,7 @@
   const rnd = M.rng(77);
   const PAL = { me: { a: [0.80, 0.81, 0.86], b: [0.55, 0.57, 0.66], tip: [0.86, 0.22, 0.20] },
     en: { a: [0.36, 0.30, 0.36], b: [0.22, 0.19, 0.27], tip: [1.0, 0.80, 0.20] },
+    boss: { a: [0.55, 0.16, 0.20], b: [0.30, 0.10, 0.16], tip: [1.0, 0.85, 0.25] },
     mis: { a: [0.95, 0.95, 0.98], b: [0.95, 0.95, 0.98], tip: [0.86, 0.22, 0.20] } };
 
   // ---------------- がめんの おおきさ
@@ -29,16 +30,17 @@
 
   // ---------------- てき
   function placeEnemy(e, first) {
+    const st = STAGES[G.stage]; e.spd = st.spd * (e.boss ? 0.8 : 1);
     const a = rnd() * 6.283, d = first ? 0 : 600 + rnd() * 1700;
     e.cx = first ? 0 : Math.cos(a) * d; e.cz = first ? -1700 : Math.sin(a) * d;
-    e.rad = first ? 520 : 650 + rnd() * 900; e.ang = first ? -1.57 : rnd() * 6.283; e.dir = rnd() < 0.5 ? 1 : -1;
+    e.rad = first ? 520 : 650 + rnd() * 900; if (e.boss) { e.cx = 0; e.cz = 0; e.rad = 1500; } e.ang = first ? -1.57 : rnd() * 6.283; e.dir = rnd() < 0.5 ? 1 : -1;
     e.alt = first ? 250 : 260 + rnd() * 330; e.ph = rnd() * 6; e.alive = true; e.re = 0; e.p = [0, 0, 0]; e.yaw = 0; e.roll = 0;
     moveEnemy(e, 0);
   }
   function moveEnemy(e, dt) {
-    e.ang += e.dir * 92 / e.rad * dt;
+    e.ang += e.dir * e.spd / e.rad * dt;
     const x = e.cx + e.rad * Math.cos(e.ang), z = e.cz + e.rad * Math.sin(e.ang);
-    const y = Math.max(e.alt + Math.sin(G.t * 0.5 + e.ph) * 45, Math.max(M.height(x, z), 0) + 170);
+    const y = Math.max(e.alt + Math.sin(G.t * 0.5 + e.ph) * 45, Math.max(M.height(x, z), 0) + (e.boss ? 260 : 170));
     e.p = [x, y, z]; e.yaw = Math.atan2(-Math.sin(e.ang) * e.dir, Math.cos(e.ang) * e.dir); e.roll = e.dir * 0.45;
   }
 
@@ -63,13 +65,50 @@
 
   function say(s, big, t) { G.msg = { s, big, t: t || 2.2 }; }
 
-  function start() {
-    A.init(); A.tap();
+  function persist() { if (SV.save(G.save)) G.saved = 1.6; }
+  function resetPlayer() {
     const pl = G.pl; pl.p = [0, 210, -3300]; pl.yaw = 0; pl.pitch = 0; pl.roll = 0; pl.spd = 150; G.cam.yaw = 0; G.cam.pitch = 0;
-    G.score = 0; G.mis.length = 0; G.trailN = 0; G.state = 'play';
-    G.en.forEach((e, i) => placeEnemy(e, i === 0));
-    say(touch ? 'ゆびを うごかして とぼう' : 'てきを さがそう', false, 3.5);
+    G.mis.length = 0; G.pts.length = 0; G.trailN = 0;
   }
+  function setEnemies() {
+    const st = STAGES[G.stage]; G.en.length = 0;
+    for (let i = 0; i < st.n; i++) { const e = {}; G.en.push(e); placeEnemy(e, i === 0 && !st.boss); }
+    if (st.boss) { const e = { boss: true }; G.en.push(e); placeEnemy(e, false); e.cx = 0; e.cz = 0; e.rad = 1500; e.ang = -1.57; e.alt = 420; moveEnemy(e, 0); }
+  }
+  // ばめんの けしきを よみこむ
+  function loadStage(i, then) {
+    G.state = 'load'; G.stage = i; ui.setTransform(dpr, 0, 0, dpr, 0, 0); U.draw(ui, { state: 'load', t: 0, marks: [] });
+    setTimeout(function () {
+      try {
+        const st = STAGES[i], T = TH[st.th];
+        M.off = st.off; M.mt = st.mt; M.SUN = M.norm(T.sunDir); G.fogK = T.fog / 0.00016;
+        M.build(); R.load(glc, T, { trees: +(Q.get('trees') || (touch ? 90000 : 170000)) });
+        G.loaded = i; G.o = M.orient(0, 0, 0); resetPlayer(); setEnemies(); then();
+      } catch (err) { fail(err); }
+    }, 40);
+  }
+  function fail(err) {
+    console.error(err); G.err = String(err); G.state = 'err';
+    ui.setTransform(dpr, 0, 0, dpr, 0, 0); ui.clearRect(0, 0, CW, CH); ui.fillStyle = '#fff'; ui.font = '24px sans-serif'; ui.textAlign = 'center';
+    ui.fillText('この きかいでは うごかせません', CW / 2, CH / 2);
+  }
+  function play(i, score) {
+    const go = function () {
+      resetPlayer(); G.goal = STAGES[i].goal; G.score = score || 0; setEnemies(); G.clearT = 0; G.state = 'play';
+      const boss = G.en.find(e => e.boss); if (boss) boss.hp = G.goal - G.score;
+      G.save.prog = { stage: i, score: G.score }; SV.save(G.save);
+      say(STAGES[i].boss ? 'おおきな てきを たおそう' : (G.score ? 'つづきから いくよ' : (touch && i === 0 ? 'ゆびを うごかして とぼう' : 'てきを ' + G.goal + 'き やっつけよう')), false, 3.5);
+    };
+    if (G.loaded === i) go(); else loadStage(i, go);
+  }
+  function startStage(i) { // えらぶ がめん から
+    if (i >= G.save.open) { A.tap(); G.shakeSel = 0.4; return; }
+    A.init(); A.tap();
+    const pr = G.save.prog; play(i, pr && pr.stage === i ? pr.score : 0);
+  }
+  function markClear() { const sv = G.save; sv.clear[G.stage] = 1; sv.open = Math.max(sv.open, Math.min(STAGES.length, G.stage + 2)); sv.prog = null; persist(); G.clearT = 0; }
+  function toSelect() { A.tap(); if (G.clearT > 0) markClear(); G.state = 'select'; G.view = 0; }
+  function cleared() { markClear(); G.state = 'clear'; G.view = 0; A.fanfare(); }
   function fire() {
     if (G.state !== 'play' || G.cool > 0 || G.mis.length >= 3) return;
     const o = M.orient(G.pl.yaw, G.pl.pitch, G.pl.roll), lock = G.lock;
@@ -81,20 +120,26 @@
   const down = {};
   addEventListener('keydown', e => {
     if (e.repeat) return; down[e.code] = 1;
-    if (e.code === 'Space') { e.preventDefault(); if (G.state === 'title') start(); else nextView(); }
-    if (e.code === 'KeyF' || e.code === 'Enter') { if (G.state === 'title') start(); else fire(); }
+    if (e.code === 'Space') { e.preventDefault(); if (G.state === 'title') toSelect(); else if (G.state === 'play') nextView(); }
+    if (e.code === 'KeyF' || e.code === 'Enter') { if (G.state === 'title') toSelect(); else fire(); }
+    if (e.code === 'Escape' && G.state === 'play') toSelect();
   });
   addEventListener('keyup', e => { down[e.code] = 0; });
   function nextView() { G.view = (G.view + 1) % 3; A.tap(); }
   const ptr = {};
   uic.addEventListener('pointerdown', e => {
     e.preventDefault(); const x = e.clientX, y = e.clientY;
-    if (G.state === 'title') { if (U.hit('start', x, y) || e.pointerType === 'mouse') start(); return; }
+    if (G.state === 'title') { if (U.hit('start', x, y)) { A.init(); toSelect(); } return; }
+    if (G.state === 'select') { for (let i = 0; i < STAGES.length; i++) if (U.hit('st' + i, x, y)) { startStage(i); return; } return; }
+    if (G.state === 'clear') {
+      if (G.stage + 1 < STAGES.length && U.hit('next', x, y)) { A.tap(); play(G.stage + 1, 0); } else if (U.hit('sel', x, y)) toSelect();
+      return; }
     if (G.state !== 'play') return;
     A.init();
     if (U.hit('fire', x, y)) { fire(); return; }
     if (U.hit('boost', x, y)) { ptr[e.pointerId] = 'boost'; G.I.boost = true; return; }
     if (U.hit('view', x, y)) { nextView(); return; }
+    if (U.hit('back', x, y)) { toSelect(); return; }
     if (e.pointerType === 'mouse') { fire(); return; }
     if (!G.stick) { ptr[e.pointerId] = 'stick'; G.stick = { ox: x, oy: y, dx: 0, dy: 0 }; }
   });
@@ -123,7 +168,7 @@
   // ---------------- すすめる
   function update(dt) {
     const pl = G.pl, I = G.I;
-    if (G.state === 'title' || G.auto) { I.x = 0.32; I.y = (230 - pl.p[1]) * 0.004; G.boost = false; if (Math.hypot(pl.p[0], pl.p[2]) > 3400) I.x = 0.6; }
+    if (G.state !== 'play' || G.auto) { I.x = 0.32; I.y = (230 - pl.p[1]) * 0.004; G.boost = false; if (Math.hypot(pl.p[0], pl.p[2]) > 3400) I.x = 0.6; }
     else readInput();
     // しまから はなれすぎたら もどす
     const far = Math.hypot(pl.p[0], pl.p[2]);
@@ -180,9 +225,15 @@
       puff(M.add(m.p, M.mulS(m.d, -3)), [(Math.random() - 0.5) * 5, 3, (Math.random() - 0.5) * 5], 2.0, 5.5, 0, 1.1 + Math.random() * 0.5, 0.95);
       puff(M.add(m.p, M.mulS(m.d, -2.6)), M.mulS(m.d, m.spd * 0.6), 1.2, -2, 1, 0.12);
       let hit = false;
-      for (const e of G.en) if (e.alive && Math.hypot(e.p[0] - m.p[0], e.p[1] - m.p[1], e.p[2] - m.p[2]) < 34) {
-        e.alive = false; e.re = 4; hit = true; explode(e.p); G.score++;
-        if (G.score % 5 === 0) { say(G.score + 'き やっつけた！ すごい！', true, 3); A.fanfare(); } else say('やった！', true, 1.4);
+      for (const e of G.en) if (!hit && e.alive && Math.hypot(e.p[0] - m.p[0], e.p[1] - m.p[1], e.p[2] - m.p[2]) < (e.boss ? 80 : 34)) {
+        hit = true; explode(e.p);
+        const st = STAGES[G.stage]; let count = !st.boss;
+        if (e.boss) { e.hp--; count = true; if (e.hp > 0) say('あたった！ あと ' + e.hp + 'かい', true, 1.6); else { e.alive = false; e.re = 1e9; explode(M.add(e.p, [30, 10, 0])); explode(M.add(e.p, [-30, -10, 20])); } }
+        else { e.alive = false; e.re = 4; }
+        if (count && G.clearT <= 0) { G.score++;
+          if (G.score >= G.goal) { G.clearT = 1.8; G.save.prog = null; say('やったね！', true, 2.5); }
+          else { G.save.prog = { stage: G.stage, score: G.score }; persist(); if (!e.boss) say('やった！ あと ' + (G.goal - G.score) + 'き', true, 1.6); } }
+        else if (!count) say('やった！', true, 1.2);
       }
       const gm = Math.max(M.height(m.p[0], m.p[2]), 0);
       if (hit || m.t > 5 || m.p[1] < gm) { if (!hit) puff(m.p, [0, 8, 0], 6, 14, 0, 1.2); G.mis.splice(i, 1); }
@@ -191,6 +242,8 @@
     for (let i = G.pts.length - 1; i >= 0; i--) { const p = G.pts[i]; p.life += dt; if (p.life >= p.max) { G.pts.splice(i, 1); continue; }
       p.p[0] += p.v[0] * dt; p.p[1] += p.v[1] * dt; p.p[2] += p.v[2] * dt; const dr = Math.exp(-dt * 1.8); p.v[0] *= dr; p.v[1] *= dr; p.v[2] *= dr; p.size = Math.max(0.2, p.size + p.grow * dt); }
     if (G.msg) G.msg.t -= dt;
+    G.saved -= dt; if (G.shakeSel > 0) G.shakeSel -= dt;
+    if (G.clearT > 0 && G.state === 'play' && (G.clearT -= dt) <= 0) cleared();
     G.shake = Math.max(0, (G.shake || 0) - dt);
     A.engine(pl.spd, pl.boostAmt, G.state === 'play');
   }
@@ -213,7 +266,7 @@
     c.fov += (fov - c.fov) * Math.min(1, dt * 4);
     const asp = glc.width / glc.height, view = M.lookAt(eye, tg, upv), vp = M.mul(M.persp(c.fov, asp, 2, 45000), view);
     const fw = M.norm(M.sub(tg, eye)), r = M.norm(M.cross(fw, upv)), u = M.cross(r, fw), th = Math.tan(c.fov / 2);
-    return { eye, vp, t: G.t, fog: G.view === 2 ? 0.00006 : 0.00016, r, u, fw, tan: [th * asp, th], treeFrac: G.treeFrac };
+    return { eye, vp, t: G.t, fog: (G.view === 2 && G.state === 'play' ? 0.00006 : 0.00016) * (G.fogK || 1), r, u, fw, tan: [th * asp, th], treeFrac: G.treeFrac };
   }
 
   function draw(dt) {
@@ -223,7 +276,7 @@
     if (!cockpit) R.model(R.jet, M.basis(pl.p, o.l, o.u, o.f, G.view === 2 ? 2 : 1), PAL.me, pl.boostAmt, 0.16);
     for (const e of G.en) if (e.alive) { const eo = M.orient(e.yaw, 0, e.roll);
       const d = Math.hypot(e.p[0] - f.eye[0], e.p[1] - f.eye[1], e.p[2] - f.eye[2]);
-      R.model(R.jet, M.basis(e.p, eo.l, eo.u, eo.f, 1.5 + Math.min(2.5, d / 900)), PAL.en, 0.6, 0.14); }
+      R.model(R.jet, M.basis(e.p, eo.l, eo.u, eo.f, e.boss ? 5 + Math.min(3, d / 900) : 1.5 + Math.min(2.5, d / 900)), e.boss ? PAL.boss : PAL.en, 0.6, e.boss ? 0.06 : 0.14); }
     for (const m of G.mis) { const fw = m.d, l = M.norm(M.cross([0, 1, 0.001], fw)), u = M.cross(fw, l); R.model(R.mis, M.basis(m.p, l, u, fw, 1.6), PAL.mis, 1, 0.1); }
     if (!cockpit && G.trailN > 1) { R.lines(G.trail[0], G.trailN, [1, 1, 1, 1]); R.lines(G.trail[1], G.trailN, [1, 1, 1, 1]); }
     const n = Math.min(G.pts.length, R.PMAX - 220), d = R.pData;
@@ -239,13 +292,14 @@
       const pr = M.project(f.vp, e.p), on = pr[2] > 0 && Math.abs(pr[0]) < 0.96 && Math.abs(pr[1]) < 0.92;
       const v = M.sub(e.p, pl.p), dist = Math.hypot(v[0], v[1], v[2]);
       G.radar.push({ d: dist, a: Math.atan2(M.dot(v, M.mulS(o.l, -1)), M.dot(v, o.f)) });
-      if (on) G.marks.push({ on: true, lock: e === G.lock, x: (pr[0] * 0.5 + 0.5) * CW, y: (0.5 - pr[1] * 0.5) * CH });
+      if (on) G.marks.push({ on: true, boss: !!e.boss, lock: e === G.lock, x: (pr[0] * 0.5 + 0.5) * CW, y: (0.5 - pr[1] * 0.5) * CH });
       else { let x = pr[0], y = pr[1]; if (pr[2] <= 0) { x = -x; y = -y; } const l = Math.hypot(x, y) || 1; x /= l; y /= l;
         const mx = CW / 2 - 60, my = CH / 2 - 60, sc = Math.min(mx / Math.abs(x * CW / 2 || 1e-6), my / Math.abs(y * CH / 2 || 1e-6));
         G.marks.push({ on: false, x: CW / 2 + x * CW / 2 * sc, y: CH / 2 - y * CH / 2 * sc, a: Math.atan2(-y, x) }); }
     }
     ui.setTransform(dpr, 0, 0, dpr, 0, 0);
-    U.draw(ui, { state: G.state, t: G.t, touch, marks: G.marks, score: G.score, boost: G.boost, fireFlash: G.fireFlash, stick: G.stick, msg: G.msg });
+    const bs = G.en.find(e => e.boss);
+    U.draw(ui, { state: G.state, t: G.t, touch, marks: G.marks, score: G.score, goal: G.goal, stage: G.stage, save: G.save, saved: G.saved, shakeSel: G.shakeSel || 0, bossHp: bs ? Math.max(0, bs.hp) : -1, boost: G.boost, fireFlash: G.fireFlash, stick: G.stick, msg: G.msg });
     ckc.style.display = cockpit ? 'block' : 'none';
     if (cockpit) U.cockpit(ck, ckc.width, ckc.height, { t: G.t, roll: pl.roll, pitch: pl.pitch, yaw: pl.yaw, spd: pl.spd, alt: pl.p[1], boostAmt: pl.boostAmt, radar: G.radar });
   }
@@ -254,6 +308,7 @@
   let last = 0, acc = 0, cnt = 0;
   function frame(ms) {
     requestAnimationFrame(frame);
+    if (G.state === 'load' || G.state === 'err') { last = ms; return; }
     let dt = (ms - last) / 1000; last = ms; if (!(dt > 0)) dt = 0.016; if (dt > 0.1) dt = 0.1;
     G.t += dt;
     update(dt); draw(dt);
@@ -265,20 +320,12 @@
 
   resize();
   ui.setTransform(dpr, 0, 0, dpr, 0, 0); U.draw(ui, { state: 'load', t: 0, marks: [] });
-  setTimeout(function () {
-    try {
-      M.build();
-      R.init(glc, { trees: +(Q.get('trees') || (touch ? 90000 : 170000)) });
-      for (let i = 0; i < 4; i++) { const e = {}; placeEnemy(e, i === 0); G.en.push(e); }
-      G.o = M.orient(0, 0, 0); G.state = 'title';
-      if (Q.get('play') === '1') { start(); }
-      if (Q.get('view')) G.view = +Q.get('view');
-      if (Q.get('p')) { const a = Q.get('p').split(',').map(Number); G.pl.p = [a[0], a[1], a[2]]; G.pl.yaw = G.cam.yaw = a[3] || 0; }
-      requestAnimationFrame(frame);
-    } catch (err) {
-      console.error(err); G.err = String(err);
-      ui.clearRect(0, 0, CW, CH); ui.fillStyle = '#fff'; ui.font = '24px sans-serif'; ui.textAlign = 'center';
-      ui.fillText('この きかいでは うごかせません', CW / 2, CH / 2);
-    }
-  }, 30);
+  const first = G.save.prog ? G.save.prog.stage : Math.min(G.save.open, STAGES.length) - 1;
+  loadStage(Q.get('stage') ? +Q.get('stage') : first, function () {
+    G.state = 'title';
+    if (Q.get('play') === '1') play(G.stage, 0);
+    if (Q.get('view')) G.view = +Q.get('view');
+    if (Q.get('p')) { const a = Q.get('p').split(',').map(Number); G.pl.p = [a[0], a[1], a[2]]; G.pl.yaw = G.cam.yaw = a[3] || 0; }
+    if (!G.running) { G.running = true; requestAnimationFrame(frame); }
+  });
 })();
