@@ -17,7 +17,7 @@
     const lh = G.lowH, lw = Math.max(160, Math.round(lh * CW / CH / 2) * 2);
     glc.width = lw; glc.height = lh; ckc.width = lw; ckc.height = lh; uic.width = Math.round(CW * dpr); uic.height = Math.round(CH * dpr);
     const s = G.s = Math.max(0.40, Math.min(1.35, Math.min(CW / 900, CH / 430)));
-    B.slow = { x: CW - 104 * s, y: CH - 104 * s, r: 74 * s };
+    const sb = Math.max(0.72, s); B.slow = { x: CW - 104 * sb, y: CH - 104 * sb, r: 74 * sb };
     B.view = { x: CW - 82 * s, y: 46 * s, w: 130 * s, h: 60 * s };
     B.back = { x: CW - 222 * s, y: 46 * s, w: 116 * s, h: 60 * s };
     B.start = { x: CW / 2, y: CH * 0.72, w: 320 * s, h: 96 * s };
@@ -254,7 +254,7 @@
     const b = B.slow, dn = G.slow;
     c.beginPath(); c.arc(b.x, b.y + (dn ? 3 : 0), b.r, 0, 7); c.fillStyle = 'rgba(22,18,40,0.55)'; c.fill();
     c.beginPath(); c.arc(b.x, b.y + (dn ? 3 : 0), b.r - 6 * s, 0, 7); c.fillStyle = roll ? (dn ? '#ff5a48' : '#d0483e') : (dn ? '#ff9a2a' : '#c9772a'); c.globalAlpha = dn ? 1 : 0.88; c.fill(); c.globalAlpha = 1;
-    txt(c, roll ? 'ブレーキ' : 'ゆっくり', b.x, b.y + (dn ? 3 : 0), 30 * s, '#fff', 'center', 'rgba(30,20,40,0.6)');
+    txt(c, roll ? 'ブレーキ' : 'ゆっくり', b.x, b.y + (dn ? 3 : 0), 30 * Math.max(0.72, s), '#fff', 'center', 'rgba(30,20,40,0.6)');
     dark(B.view, 'みかた'); dark(B.back, 'もどる');
     if (G.stick) { c.lineWidth = 4 * s; c.strokeStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(G.stick.ox, G.stick.oy, 70, 0, 7); c.stroke();
       c.beginPath(); c.arc(G.stick.ox + G.stick.dx, G.stick.oy + G.stick.dy, 26, 0, 7); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fill(); }

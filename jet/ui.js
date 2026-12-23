@@ -48,10 +48,10 @@
   const U = { btn: {} };
   const FONT = '"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif';
   U.layout = function (W, H) {
-    const s = Math.max(0.72, Math.min(1.35, Math.min(W / 900, H / 430)));
+    const s = Math.max(0.40, Math.min(1.35, Math.min(W / 900, H / 430))), sb = Math.max(0.72, s); // sb = おす ボタンは ちいさく しすぎない
     U.s = s; U.W = W; U.H = H;
-    U.btn.fire = { x: W - 96 * s, y: H - 100 * s, r: 66 * s };
-    U.btn.boost = { x: W - 236 * s, y: H - 70 * s, r: 48 * s };
+    U.btn.fire = { x: W - 96 * sb, y: H - 100 * sb, r: 66 * sb };
+    U.btn.boost = { x: W - 236 * sb, y: H - 70 * sb, r: 48 * sb };
     U.btn.view = { x: W - 82 * s, y: 46 * s, r: 40 * s, w: 130 * s, h: 60 * s };
     U.btn.start = { x: W / 2, y: H * 0.70, r: 0, w: 320 * s, h: 96 * s };
     U.btn.back = { x: 384 * s, y: 46 * s, w: 116 * s, h: 56 * s };
@@ -76,7 +76,7 @@
     c.beginPath(); c.arc(b.x, b.y + (down ? 3 : 0), b.r, 0, 7); c.fillStyle = 'rgba(22,18,40,0.55)'; c.fill();
     c.beginPath(); c.arc(b.x, b.y + (down ? 3 : 0), b.r - 6 * U.s, 0, 7); c.fillStyle = col; c.globalAlpha = down ? 1 : 0.86; c.fill(); c.globalAlpha = 1;
     if (ring) { c.lineWidth = 5 * U.s; c.strokeStyle = ring; c.beginPath(); c.arc(b.x, b.y, b.r + 5 * U.s, 0, 7); c.stroke(); }
-    txt(c, label, b.x, b.y + (down ? 3 : 0), size * U.s, '#fff', 'center', 'rgba(30,20,40,0.6)');
+    txt(c, label, b.x, b.y + (down ? 3 : 0), size * Math.max(0.72, U.s), '#fff', 'center', 'rgba(30,20,40,0.6)');
   }
 
   // g = げーむの ようす
@@ -87,6 +87,7 @@
     if (g.state === 'title') {
       txt(c, 'そらの たたかい', W / 2, H * 0.27, 84 * s, '#fff6d8', 'center', '#2a2148');
       txt(c, 'てきの ひこうきを やっつけよう', W / 2, H * 0.45, 34 * s, '#ffffff', 'center', '#2a2148');
+      if (H > W) txt(c, 'よこむきに すると みやすいよ', W / 2, H * 0.86, 30 * s, '#ffe066', 'center', '#2a2148');
       const b = U.btn.start, pulse = 1 + Math.sin(g.t * 4) * 0.03;
       c.save(); c.translate(b.x, b.y); c.scale(pulse, pulse);
       rr(c, -b.w / 2, -b.h / 2, b.w, b.h, 22 * s); c.fillStyle = '#e2483a'; c.fill(); c.lineWidth = 6 * s; c.strokeStyle = '#fff6d8'; c.stroke();
@@ -160,12 +161,13 @@
     round(c, U.btn.boost, g.boost ? '#ff9a2a' : '#c9772a', 'はやく', 26, g.boost);
     const v = U.btn.view; rr(c, v.x - v.w / 2, v.y - v.h / 2, v.w, v.h, 14 * s); c.fillStyle = 'rgba(22,18,40,0.62)'; c.fill();
     txt(c, 'みかた', v.x, v.y + 1, 30 * s, '#fff');
-    if (locked) txt(c, 'いまだ！', U.btn.fire.x, U.btn.fire.y - U.btn.fire.r - 30 * s, 36 * s, '#fff2a8', 'center', '#7a1f1a');
+    if (locked) txt(c, 'いまだ！', U.btn.fire.x, U.btn.fire.y - U.btn.fire.r - 30 * Math.max(0.72, s), 36 * Math.max(0.72, s), '#fff2a8', 'center', '#7a1f1a');
     // そうじゅうの わ
     if (g.stick) { c.lineWidth = 4 * s; c.strokeStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(g.stick.ox, g.stick.oy, 70, 0, 7); c.stroke();
       c.beginPath(); c.arc(g.stick.ox + g.stick.dx, g.stick.oy + g.stick.dy, 26, 0, 7); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fill(); }
     // おしらせ
-    if (g.msg && g.msg.t > 0) { c.globalAlpha = Math.min(1, g.msg.t * 2); txt(c, g.msg.s, W / 2, H * 0.24, (g.msg.big ? 64 : 42) * s, '#fff6d8', 'center', '#2a2148'); c.globalAlpha = 1; }
+    if (g.msg && g.msg.t > 0) { c.globalAlpha = Math.min(1, g.msg.t * 2); let fs = (g.msg.big ? 64 : 42) * s; c.font = '800 ' + fs + 'px sans-serif'; const tw = c.measureText(g.msg.s).width * 1.12; if (tw > W - 24) fs *= (W - 24) / tw;
+      txt(c, g.msg.s, W / 2, Math.max(H * 0.24, 118 * s), fs, '#fff6d8', 'center', '#2a2148'); c.globalAlpha = 1; }
   };
 
   // ---------------- そうじゅうせき（ひくい かいぞうど の え）

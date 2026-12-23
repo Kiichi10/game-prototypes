@@ -6,7 +6,7 @@
   const Q = new URLSearchParams(location.search);
   const G = window.__J = {
     state: 'load', t: 0, view: 0, score: 0, stage: 0, goal: 5, save: SV.load(), saved: 0, clearT: 0, touch, marks: [], radar: [], msg: null, stick: null, fireFlash: 0, boost: false,
-    lowH: +(Q.get('h') || (touch ? 240 : 270)), treeFrac: 1, auto: Q.get('auto') === '1',
+    lowH: +(Q.get('h') || (touch ? 330 : 300)), treeFrac: 1, auto: Q.get('auto') === '1',
     pl: { p: [0, 330, -3300], yaw: 0, pitch: 0, roll: 0, spd: 150, boostAmt: 0 },
     en: [], mis: [], pts: [], trail: [new Float32Array(3 * 48), new Float32Array(3 * 48)], trailN: 0, cool: 0,
     cam: { yaw: 0, pitch: 0, fov: 1.08 }, I: { x: 0, y: 0, kx: 0, ky: 0, mouse: null, boost: false, kboost: false }
@@ -323,7 +323,7 @@
     // おもい ときは き を へらす
     acc += dt; cnt++;
     if (cnt >= 90) { const avg = acc / cnt; acc = 0; cnt = 0; G.fps = Math.round(1 / avg);
-      if (avg > 0.038 && !Q.get('noadapt')) { if (G.treeFrac > 0.35) G.treeFrac *= 0.72; else if (G.lowH > 200) { G.lowH = 200; resize(); } } }
+      if (avg > 0.038 && !Q.get('noadapt')) { if (G.treeFrac > 0.35) G.treeFrac *= 0.72; else if (G.lowH > 240) { G.lowH = 240; resize(); } } }
   }
 
   resize();
