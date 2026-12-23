@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>ぴたっと ちゃくりく</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1b1830; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; }
+  #gl, #cock { image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; }
+  #cock { display: none; pointer-events: none; }
+  #ui { touch-action: none; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="cock"></canvas>
+<canvas id="ui"></canvas>
+<script src="m.js"></script>
+<script src="shaders.js"></script>
+<script src="stages.js"></script>
+<script src="render.js"></script>
+<script src="ui.js"></script>
+<script src="land.js"></script>
+</body>
+</html>

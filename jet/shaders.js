@@ -75,8 +75,22 @@ void main(){
   S.terV = HEAD + `in vec3 aP; in vec3 aN; uniform mat4 uVP; out vec3 vP; out vec3 vN;
 void main(){ vP=aP; vN=aN; gl_Position=uVP*vec4(aP,1.); }`;
   S.terF = HEAD + COMMON + `
-in vec3 vP; in vec3 vN; out vec4 o;
+in vec3 vP; in vec3 vN; out vec4 o; uniform vec4 uRw; uniform float uStop;
 void main(){
+  float rx=vP.x-uRw.x;
+  if(uRw.w>0. && abs(rx)<uRw.w && vP.z>uRw.y && vP.z<uRw.z){
+    float z=vP.z-uRw.y, ax=abs(rx);
+    vec3 c=vnoise(vP.xz/7.)>0.55?${C('#44434f')}:${C('#3a3946')};
+    vec3 W=${C('#f2f0e8')};
+    if(ax<1.6 && mod(z,60.)<34. && z>70.) c=W;
+    if(z>10.&&z<55.&& mod(ax,9.)<5. && ax<uRw.w-7.) c=W;
+    if(z>150.&&z<450.&& ax>12.&&ax<27.&& mod(z-150.,100.)<46.) c=W;
+    float sz=abs(vP.z-uStop);
+    if(sz<30. && ax<uRw.w-8.){ c=mod(floor(vP.x/8.)+floor(vP.z/8.),2.)<1.?${C('#ffd23a')}:${C('#2c2b36')}; if(sz<4.) c=${C('#ff4a3a')}; }
+    if(ax>uRw.w-3.5){ c=W; if(mod(z,80.)<7.) c=${C('#fff6a0')}; }
+    if(z<6.) c=${C('#6adf7a')};
+    o=vec4(mod(z,80.)<7.&&ax>uRw.w-3.5?c:fog(c,vP),1.); return;
+  }
   vec3 N=normalize(vN); float h=vP.y;
   float n1=vnoise(vP.xz/140.), n2=vnoise(vP.xz/31.), n3=vnoise(vP.xz/9.);
   float l=dot(N,uSun)*.5+.5; l=l*0.9+N.y*0.12+(n2-.5)*.26+(n3-.5)*.14;
@@ -174,6 +188,9 @@ void main(){
   } else if(kind<1.5){ // ほのお
     if(r>1.) discard; if(b>a*1.3) discard;
     o=vec4(ramp4(${C('#c43c2c')},${C('#ff8a2c')},${C('#ffd34e')},${C('#fffad0')},(1.-r)*1.15-life*0.7+0.25),1.);
+  } else if(kind>2.5){ // みちしるべ の わ
+    float w=abs(length(vC)-0.92); if(w>0.07) discard;
+    o=vec4(mod(floor(ang*5.1+uT*3.),2.)<1.?${C('#fff6a0')}:${C('#ffffff')},1.);
   } else { // わ
     float w=abs(r-0.86); if(w>0.09) discard; if(b>a*1.2) discard;
     o=vec4(mix(${C('#fff6c4')},${C('#ffffff')},step(0.5,b)),1.);

@@ -226,5 +226,6 @@
     for (let j = 0; j < 5; j++) for (let i = 0; i < 7; i++) { c.fillStyle = (i * 5 + j * 9 + Math.floor(g.t * 0.7)) % 13 === 0 ? '#7dffb0' : '#5a5380'; c.fillRect(Math.round(w * 0.86) + i * Math.round(w * 0.018), py + 11 + j * Math.round(ph / 6), 2, 2); }
   };
 
+  U.txt = txt; U.rr = rr; U.star = star;
   window.A = A; window.U = U;
 })();

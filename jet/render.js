@@ -88,6 +88,24 @@
     }
     return m.finish();
   }
+  function linerMesh() {
+    const m = new Mesh();
+    m.loft([[11, 0.05, 0.05, -0.2], [9.5, 0.9, 0.85, 0], [7, 1.25, 1.25, 0.1], [-5, 1.25, 1.25, 0.1], [-9, 0.7, 0.8, 0.5], [-11.5, 0.15, 0.2, 0.9]], 0);
+    m.loft([[9.75, 0.05, 0.05, 0.50], [9.1, 0.66, 0.30, 0.74], [8.3, 0.05, 0.05, 1.02]], 2);
+    m.plate([[0, 1.2, -7.4], [0, 4.8, -10.6], [0, 4.8, -11.9], [0, 1.2, -11.0]], [0.11, 0, 0], 1);
+    m.loft([[8.0, 0.22, 0.4, -1.75], [7.0, 0.22, 0.4, -1.75]], 3, 0);
+    for (const sx of [-1, 1]) {
+      const X = x => sx * x;
+      m.plate([[X(1.29), 0.50, 6.6], [X(1.29), 0.50, -4.6], [X(1.29), 0.22, -4.6], [X(1.29), 0.22, 6.6]], [sx * 0.03, 0, 0], 2);
+      m.plate([[X(1.27), -0.02, 7.2], [X(1.27), -0.02, -5.2], [X(1.27), -0.30, -5.2], [X(1.27), -0.30, 7.2]], [sx * 0.03, 0, 0], 1);
+      m.plate([[X(1.1), -0.4, 3.0], [X(10), 0.3, -3.2], [X(10), 0.3, -4.6], [X(1.1), -0.4, -2.2]], [0, 0.13, 0], 0);
+      m.plate([[X(10), 0.3, -3.2], [X(10.35), 1.6, -4.4], [X(10.35), 1.6, -4.9], [X(10), 0.3, -4.6]], [sx * 0.09, 0, 0], 1);
+      m.loft([[2.0, 0.58, 0.58, -1.15], [-1.2, 0.5, 0.5, -1.15]], 3, sx * 4);
+      m.plate([[X(0.7), 0.7, -8.6], [X(4), 0.9, -10.6], [X(4), 0.9, -11.4], [X(0.7), 0.7, -10.8]], [0, 0.1, 0], 0);
+      m.loft([[-0.4, 0.26, 0.45, -1.75], [-1.5, 0.26, 0.45, -1.75]], 3, sx * 1.9);
+    }
+    return m.finish();
+  }
   function missileMesh() {
     const m = new Mesh();
     m.loft([[2.4, 0.03, 0.03, 0], [1.7, 0.26, 0.26, 0], [-2.2, 0.26, 0.26, 0]], i => i === 0 ? 1 : 0, 0, 4);
@@ -151,7 +169,7 @@
     // ひこうき・ミサイル
     const mk = data => { const vao = vao_(); gl.bindVertexArray(vao); buf(data);
       attr(P.jet, 'aP', 3, 10, 0); attr(P.jet, 'aN', 3, 10, 3); attr(P.jet, 'aS', 3, 10, 6); attr(P.jet, 'aMat', 1, 10, 9); return { vao, n: data.length / 10 }; };
-    R.jet = mk(jetMesh()); R.mis = mk(missileMesh());
+    R.jet = mk(jetMesh()); R.mis = mk(missileMesh()); R.liner = mk(linerMesh());
 
     // つぶ
     R.PMAX = 1800; R.pData = new Float32Array(R.PMAX * 8);
@@ -185,7 +203,7 @@
     gl.bindVertexArray(R.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-    common(P.ter, f); gl.bindVertexArray(R.terVao); gl.drawElements(gl.TRIANGLES, R.terCount, gl.UNSIGNED_INT, 0);
+    common(P.ter, f); gl.uniform4fv(P.ter.u.uRw, R.rw || [0, 0, 0, 0]); gl.uniform1f(P.ter.u.uStop, R.stop || 0); gl.bindVertexArray(R.terVao); gl.drawElements(gl.TRIANGLES, R.terCount, gl.UNSIGNED_INT, 0);
 
     common(P.tree, f); gl.uniform3fv(P.tree.u.uR, f.r); gl.uniform3fv(P.tree.u.uU, f.u); gl.uniform3fv(P.tree.u.uF, f.fw);
     gl.bindVertexArray(R.treeVao);

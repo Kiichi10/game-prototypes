@@ -51,5 +51,33 @@
       return d; } catch (e) { return SV.fresh(); }
   };
   SV.save = function (d) { try { localStorage.setItem(KEY, JSON.stringify(d)); return true; } catch (e) { return false; } };
-  window.TH = TH; window.STAGES = STAGES; window.SV = SV;
+  // ---- ちゃくりく の くうこう: ox=はじめの よこずれ  wind=よこかぜ  stopAt=とまる ばしょ（かっそうろの はじから）
+  const LAND = [
+    { name: 'ゆうやけ くうこう', th: 'yuyake', off: [0, 0], mt: 1, ox: 0, wind: 0, stopAt: 1050 },
+    { name: 'あおぞら くうこう', th: 'aozora', off: [37.2, 11.9], mt: 0.7, ox: 520, wind: 0, stopAt: 1050 },
+    { name: 'ゆきの くうこう', th: 'yuki', off: [81.4, 53.3], mt: 1.35, ox: -300, wind: 9, stopAt: 1000 },
+    { name: 'よるの くうこう', th: 'yoru', off: [129.7, 23.1], mt: 1, ox: 0, wind: 0, stopAt: 820 },
+    { name: 'かざん くうこう', th: 'kazan', off: [203.5, 97.6], mt: 1.5, ox: 600, wind: -12, stopAt: 820 }
+  ];
+  // きろく: {v:1, open, best:[てんすう...]}
+  const LKEY = 'jet_land_save', LSV = {};
+  LSV.fresh = () => ({ v: 1, open: 1, best: LAND.map(() => 0) });
+  LSV.load = function () {
+    try { const d = JSON.parse(localStorage.getItem(LKEY));
+      if (!d || d.v !== 1 || !Array.isArray(d.best)) return LSV.fresh();
+      d.open = Math.max(1, Math.min(LAND.length, d.open | 0)); d.best = LAND.map((_, i) => Math.max(0, Math.min(100, +d.best[i] || 0)));
+      return d; } catch (e) { return LSV.fresh(); }
+  };
+  LSV.save = function (d) { try { localStorage.setItem(LKEY, JSON.stringify(d)); return true; } catch (e) { return false; } };
+  // てんすう（けいさん だけ・node でも うごく）: vs=おりる はやさ off=まんなか からの ずれ tz=ついた ばしょ err=とまる ばしょ からの ずれ
+  LSV.score = function (vs, off, tz, err, over) {
+    const lin = (v, good, bad, pts) => Math.round(pts * Math.max(0, Math.min(1, (bad - v) / (bad - good))));
+    const soft = lin(vs, 3, 14, 40);
+    const zone = tz < 150 ? 150 - tz : tz > 450 ? tz - 450 : 0;
+    const center = lin(off, 6, 40, 20) + lin(zone, 0, 300, 10);
+    const stop = over ? 0 : lin(Math.abs(err), 8, 150, 30);
+    const total = soft + center + stop;
+    return { soft, center, stop, total, stars: total >= 85 ? 3 : total >= 60 ? 2 : 1 };
+  };
+  window.TH = TH; window.STAGES = STAGES; window.SV = SV; window.LAND = LAND; window.LSV = LSV;
 })();
