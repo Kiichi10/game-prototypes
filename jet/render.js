@@ -120,7 +120,7 @@
     RES.b.forEach(x => gl.deleteBuffer(x)); RES.v.forEach(x => gl.deleteVertexArray(x)); RES.t.forEach(x => gl.deleteTexture(x)); RES.p.forEach(x => gl.deleteProgram(x));
     RES.b.length = RES.v.length = RES.t.length = RES.p.length = 0;
     S.build(T);
-    for (const k of ['sky', 'ter', 'tree', 'sea', 'jet', 'pt', 'line']) P[k] = prog(S[k + 'V'], S[k + 'F']);
+    for (const k of ['sky', 'ter', 'tree', 'sea', 'jet', 'pt', 'line', 'box']) P[k] = prog(S[k + 'V'], S[k + 'F']);
 
     // そら
     R.skyVao = vao_(); gl.bindVertexArray(R.skyVao);
@@ -166,6 +166,21 @@
     buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, -1, 1, 1, -1, 1])); attr(P.tree, 'aC', 2, 2, 0);
     buf(trees); attr(P.tree, 'aI', 4, 5, 0, 1); attr(P.tree, 'aK', 1, 5, 4, 1);
 
+    // まち（はこ と つつ）
+    R.boxN = 0; R.cylN = 0; R.city = null;
+    if (M.city && window.CITY) {
+      const data = CITY.gen(M.city, opt.city || 1), C = M.city; R.city = [C.x0, C.x1, C.q, C.z1];
+      const unit = (sides) => { const v = [], P = (a, n) => v.push(a[0], a[1], a[2], n[0], n[1], n[2]);
+        const ring = []; for (let k = 0; k < sides; k++) { const a = (k + 0.5) / sides * Math.PI * 2, r = sides === 4 ? Math.SQRT1_2 : 0.5; ring.push([Math.cos(a) * r, Math.sin(a) * r]); }
+        for (let k = 0; k < sides; k++) { const a = ring[k], b = ring[(k + 1) % sides], n = M.norm([a[0] + b[0], 0, a[1] + b[1]]);
+          P([a[0], 0, a[1]], n); P([a[0], 1, a[1]], n); P([b[0], 1, b[1]], n); P([a[0], 0, a[1]], n); P([b[0], 1, b[1]], n); P([b[0], 0, b[1]], n);
+          if (k > 0 && k < sides - 1) { P([ring[0][0], 1, ring[0][1]], [0, 1, 0]); P([a[0], 1, a[1]], [0, 1, 0]); P([b[0], 1, b[1]], [0, 1, 0]); } }
+        return new Float32Array(v); };
+      const mkc = (sides, inst) => { const vao = vao_(); gl.bindVertexArray(vao); const u = unit(sides); buf(u); attr(P.box, 'aP', 3, 6, 0); attr(P.box, 'aN', 3, 6, 3);
+        buf(inst); attr(P.box, 'aI', 3, 10, 0, 1); attr(P.box, 'aS', 3, 10, 3, 1); attr(P.box, 'aC', 4, 10, 6, 1); return { vao, n: u.length / 6, k: inst.length / 10 }; };
+      R.boxM = mkc(4, data.box); R.cylM = mkc(12, data.cyl); R.boxN = R.boxM.k; R.cylN = R.cylM.k;
+    } else if (window.CITY) CITY.clear();
+
     // ひこうき・ミサイル
     const mk = data => { const vao = vao_(); gl.bindVertexArray(vao); buf(data);
       attr(P.jet, 'aP', 3, 10, 0); attr(P.jet, 'aN', 3, 10, 3); attr(P.jet, 'aS', 3, 10, 6); attr(P.jet, 'aMat', 1, 10, 9); return { vao, n: data.length / 10 }; };
@@ -203,7 +218,12 @@
     gl.bindVertexArray(R.skyVao); gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-    common(P.ter, f); gl.uniform4fv(P.ter.u.uRw, R.rw || [0, 0, 0, 0]); gl.uniform1f(P.ter.u.uStop, R.stop || 0); gl.bindVertexArray(R.terVao); gl.drawElements(gl.TRIANGLES, R.terCount, gl.UNSIGNED_INT, 0);
+    common(P.ter, f); gl.uniform4fv(P.ter.u.uRw, R.rw || [0, 0, 0, 0]); gl.uniform4fv(P.ter.u.uCity, R.city || [0, 0, 0, 0]); gl.uniform1f(P.ter.u.uStop, R.stop || 0); gl.bindVertexArray(R.terVao); gl.drawElements(gl.TRIANGLES, R.terCount, gl.UNSIGNED_INT, 0);
+
+    if (R.boxN) { common(P.box, f);
+      gl.bindVertexArray(R.boxM.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, R.boxM.n, R.boxN);
+      if (R.cylN) { gl.bindVertexArray(R.cylM.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, R.cylM.n, R.cylN); }
+    }
 
     common(P.tree, f); gl.uniform3fv(P.tree.u.uR, f.r); gl.uniform3fv(P.tree.u.uU, f.u); gl.uniform3fv(P.tree.u.uF, f.fw);
     gl.bindVertexArray(R.treeVao);

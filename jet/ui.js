@@ -138,6 +138,9 @@
         c.beginPath();
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(m.x + sx * z, m.y + sy * (z - k)); c.lineTo(m.x + sx * z, m.y + sy * z); c.lineTo(m.x + sx * (z - k), m.y + sy * z); }
         c.stroke();
+        if (m.lock) { const ty = m.y - z - 20 * s; rr(c, m.x - 52 * s, ty - 14 * s, 104 * s, 28 * s, 6 * s); c.fillStyle = '#6adf7a'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#1d3a2a'; c.stroke();
+          txt(c, 'ねらった', m.x, ty + 1 * s, 20 * s, '#12301f', 'center');
+          if (m.d) { const by = m.y + z + 18 * s; rr(c, m.x - 40 * s, by - 12 * s, 80 * s, 24 * s, 6 * s); c.fillStyle = 'rgba(22,18,40,0.75)'; c.fill(); txt(c, Math.round(m.d / 10) * 10 + ' m', m.x, by + 1 * s, 17 * s, '#aef0c0', 'center'); } }
       } else {
         c.save(); c.translate(m.x, m.y); c.rotate(m.a);
         c.beginPath(); c.moveTo(26 * s, 0); c.lineTo(-14 * s, -18 * s); c.lineTo(-6 * s, 0); c.lineTo(-14 * s, 18 * s); c.closePath();

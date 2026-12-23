@@ -12,6 +12,8 @@
     cam: { yaw: 0, pitch: 0, fov: 1.08 }, I: { x: 0, y: 0, kx: 0, ky: 0, mouse: null, boost: false, kboost: false }
   };
   const rnd = M.rng(77);
+  const ST = i => i === 9 ? XS : STAGES[i];
+  const ground = (x, z) => Math.max(M.height(x, z), 0, CITY.roof(x, z));
   const PAL = { me: { a: [0.80, 0.81, 0.86], b: [0.55, 0.57, 0.66], tip: [0.86, 0.22, 0.20] },
     en: { a: [0.36, 0.30, 0.36], b: [0.22, 0.19, 0.27], tip: [1.0, 0.80, 0.20] },
     boss: { a: [0.55, 0.16, 0.20], b: [0.30, 0.10, 0.16], tip: [1.0, 0.85, 0.25] },
@@ -30,7 +32,7 @@
 
   // ---------------- てき
   function placeEnemy(e, first) {
-    const st = STAGES[G.stage]; e.spd = st.spd * (e.boss ? 0.8 : 1);
+    const st = ST(G.stage); e.spd = st.spd * (e.boss ? 0.8 : 1);
     const a = rnd() * 6.283, d = first ? 0 : 600 + rnd() * 1700;
     e.cx = first ? 0 : Math.cos(a) * d; e.cz = first ? -1700 : Math.sin(a) * d;
     e.rad = first ? 520 : 650 + rnd() * 900; if (e.boss) { e.cx = 0; e.cz = 0; e.rad = 1500; } e.ang = first ? -1.57 : rnd() * 6.283; e.dir = rnd() < 0.5 ? 1 : -1;
@@ -40,7 +42,7 @@
   function moveEnemy(e, dt) {
     e.ang += e.dir * e.spd / e.rad * dt;
     const x = e.cx + e.rad * Math.cos(e.ang), z = e.cz + e.rad * Math.sin(e.ang);
-    const y = Math.max(e.alt + Math.sin(G.t * 0.5 + e.ph) * 45, Math.max(M.height(x, z), 0) + (e.boss ? 260 : 170));
+    const y = Math.max(e.alt + Math.sin(G.t * 0.5 + e.ph) * 45, ground(x, z) + (e.boss ? 260 : 170));
     e.p = [x, y, z]; e.yaw = Math.atan2(-Math.sin(e.ang) * e.dir, Math.cos(e.ang) * e.dir); e.roll = e.dir * 0.45;
   }
 
@@ -54,6 +56,7 @@
     for (let i = 0; i < 16; i++) { const v = [(Math.random() - 0.5) * 150, (Math.random() - 0.3) * 120, (Math.random() - 0.5) * 150]; puff(p, v, 9 + Math.random() * 9, 16, 1, 0.6 + Math.random() * 0.6); }
     puff(p, [0, 0, 0], 12, 170, 2, 0.7); puff(p, [0, 0, 0], 4, 110, 2, 0.9);
     for (let i = 0; i < 14; i++) { const v = [(Math.random() - 0.5) * 70, Math.random() * 45, (Math.random() - 0.5) * 70]; puff(M.add(p, M.mulS(v, 0.2)), v, 12 + Math.random() * 10, 14, 0, 1.6 + Math.random() * 1.4); }
+    for (let i = 0; i < 7; i++) { const v = [(Math.random() - 0.5) * 40, 10 + Math.random() * 30, (Math.random() - 0.5) * 40]; puff(p, v, 10 + Math.random() * 8, 10, 4, 1.8 + Math.random() * 1.6); }
     A.boom(); G.shake = 0.5;
   }
 
@@ -71,7 +74,7 @@
     G.mis.length = 0; G.pts.length = 0; G.trailN = 0;
   }
   function setEnemies() {
-    const st = STAGES[G.stage]; G.en.length = 0;
+    const st = ST(G.stage); G.en.length = 0;
     for (let i = 0; i < st.n; i++) { const e = {}; G.en.push(e); placeEnemy(e, i === 0 && !st.boss); }
     if (st.boss) { const e = { boss: true }; G.en.push(e); placeEnemy(e, false); e.cx = 0; e.cz = 0; e.rad = 1500; e.ang = -1.57; e.alt = 420; moveEnemy(e, 0); }
   }
@@ -80,9 +83,9 @@
     G.state = 'load'; G.stage = i; ui.setTransform(dpr, 0, 0, dpr, 0, 0); U.draw(ui, { state: 'load', t: 0, marks: [] });
     setTimeout(function () {
       try {
-        const st = STAGES[i], T = TH[st.th];
-        M.off = st.off; M.mt = st.mt; M.SUN = M.norm(T.sunDir); G.fogK = T.fog / 0.00016;
-        M.build(); R.load(glc, T, { trees: +(Q.get('trees') || (touch ? 90000 : 170000)) });
+        const st = ST(i), T = TH[st.th];
+        M.off = st.off; M.mt = st.mt; M.city = st.city ? CITY.place() : null; M.SUN = M.norm(T.sunDir); G.fogK = T.fog / 0.00016;
+        M.build(); R.load(glc, T, { trees: +(Q.get('trees') || (touch ? 90000 : 170000)), city: touch ? 0.8 : 1 });
         G.loaded = i; G.o = M.orient(0, 0, 0); resetPlayer(); setEnemies(); then();
       } catch (err) { fail(err); }
     }, 40);
@@ -94,19 +97,19 @@
   }
   function play(i, score) {
     const go = function () {
-      resetPlayer(); G.goal = STAGES[i].goal; G.score = score || 0; setEnemies(); G.clearT = 0; G.state = 'play';
+      resetPlayer(); G.goal = ST(i).goal; G.score = score || 0; setEnemies(); G.clearT = 0; G.state = 'play';
       const boss = G.en.find(e => e.boss); if (boss) boss.hp = G.goal - G.score;
-      G.save.prog = { stage: i, score: G.score }; SV.save(G.save);
-      say(STAGES[i].boss ? 'おおきな てきを たおそう' : (G.score ? 'つづきから いくよ' : (touch && i === 0 ? 'ゆびを うごかして とぼう' : 'てきを ' + G.goal + 'き やっつけよう')), false, 3.5);
+      if (!ST(i).x) { G.save.prog = { stage: i, score: G.score }; SV.save(G.save); }
+      say(ST(i).boss ? 'おおきな てきを たおそう' : (G.score ? 'つづきから いくよ' : (touch && i === 0 ? 'ゆびを うごかして とぼう' : 'てきを ' + G.goal + 'き やっつけよう')), false, 3.5);
     };
     if (G.loaded === i) go(); else loadStage(i, go);
   }
   function startStage(i) { // えらぶ がめん から
-    if (i >= G.save.open) { A.tap(); G.shakeSel = 0.4; return; }
+    if (i !== 9 && i >= G.save.open) { A.tap(); G.shakeSel = 0.4; return; }
     A.init(); A.tap();
     const pr = G.save.prog; play(i, pr && pr.stage === i ? pr.score : 0);
   }
-  function markClear() { const sv = G.save; sv.clear[G.stage] = 1; sv.open = Math.max(sv.open, Math.min(STAGES.length, G.stage + 2)); sv.prog = null; persist(); G.clearT = 0; }
+  function markClear() { G.clearT = 0; if (ST(G.stage).x) return; const sv = G.save; sv.clear[G.stage] = 1; sv.open = Math.max(sv.open, Math.min(STAGES.length, G.stage + 2)); sv.prog = null; persist(); G.clearT = 0; }
   function toSelect() { A.tap(); if (G.clearT > 0) markClear(); G.state = 'select'; G.view = 0; }
   function cleared() { markClear(); G.state = 'clear'; G.view = 0; A.fanfare(); }
   function fire() {
@@ -180,7 +183,7 @@
     pl.yaw -= pl.roll * 0.95 * dt;
     let tp = I.y * 0.72;
     const o0 = M.orient(pl.yaw, pl.pitch, 0), ahead = M.add(pl.p, M.mulS(o0.f, 190));
-    const gh = Math.max(M.height(pl.p[0], pl.p[2]), 0), gha = Math.max(M.height(ahead[0], ahead[2]), 0);
+    const gh = ground(pl.p[0], pl.p[2]), gha = ground(ahead[0], ahead[2]);
     if (pl.p[1] < gha + 70) tp = Math.max(tp, 0.55);
     if (pl.p[1] < gh + 60) tp = Math.max(tp, 0.25);
     if (pl.p[1] > 1500) tp = Math.min(tp, -0.2);
@@ -208,6 +211,11 @@
     // てき
     for (const e of G.en) {
       if (e.alive) moveEnemy(e, dt);
+      else if (e.fall > 0) { e.fall -= dt; const fo = M.orient(e.yaw, -0.25, 0), k = 2.6 - e.fall;
+        e.p = M.add(e.p, M.mulS(fo.f, e.spd * 0.85 * dt)); e.p[1] -= (20 + k * 55) * dt; e.roll += dt * 3.2;
+        puff(e.p, [(Math.random() - 0.5) * 10, 14 + Math.random() * 10, (Math.random() - 0.5) * 10], 7 + Math.random() * 4, 9, 4, 2.2 + Math.random() * 1.2, 0.95);
+        if (Math.random() < 0.3) puff(e.p, [0, 6, 0], 4, 4, 1, 0.3);
+        if (e.p[1] < ground(e.p[0], e.p[2]) + 6 || e.fall <= 0) { e.fall = 0; puff(e.p, [0, 0, 0], 20, 70, 1, 0.45); for (let i = 0; i < 8; i++) puff(e.p, [(Math.random() - 0.5) * 50, 20 + Math.random() * 40, (Math.random() - 0.5) * 50], 12 + Math.random() * 8, 12, 4, 2 + Math.random() * 2); A.boom(); } }
       else if ((e.re -= dt) <= 0 && G.state === 'play') placeEnemy(e, false);
     }
     // ねらい
@@ -227,15 +235,15 @@
       let hit = false;
       for (const e of G.en) if (!hit && e.alive && Math.hypot(e.p[0] - m.p[0], e.p[1] - m.p[1], e.p[2] - m.p[2]) < (e.boss ? 80 : 34)) {
         hit = true; explode(e.p);
-        const st = STAGES[G.stage]; let count = !st.boss;
+        const st = ST(G.stage); let count = !st.boss;
         if (e.boss) { e.hp--; count = true; if (e.hp > 0) say('あたった！ あと ' + e.hp + 'かい', true, 1.6); else { e.alive = false; e.re = 1e9; explode(M.add(e.p, [30, 10, 0])); explode(M.add(e.p, [-30, -10, 20])); } }
-        else { e.alive = false; e.re = 4; }
+        else { e.alive = false; e.re = 5; e.fall = 2.6; }
         if (count && G.clearT <= 0) { G.score++;
           if (G.score >= G.goal) { G.clearT = 1.8; G.save.prog = null; say('やったね！', true, 2.5); }
-          else { G.save.prog = { stage: G.stage, score: G.score }; persist(); if (!e.boss) say('やった！ あと ' + (G.goal - G.score) + 'き', true, 1.6); } }
+          else { if (!st.x) { G.save.prog = { stage: G.stage, score: G.score }; persist(); } if (!e.boss) say('やった！ あと ' + (G.goal - G.score) + 'き', true, 1.6); } }
         else if (!count) say('やった！', true, 1.2);
       }
-      const gm = Math.max(M.height(m.p[0], m.p[2]), 0);
+      const gm = ground(m.p[0], m.p[2]);
       if (hit || m.t > 5 || m.p[1] < gm) { if (!hit) puff(m.p, [0, 8, 0], 6, 14, 0, 1.2); G.mis.splice(i, 1); }
     }
     // つぶ
@@ -259,8 +267,8 @@
     else {
       const oc = M.orient(c.yaw, c.pitch * 0.55, 0), back = 29 + pl.boostAmt * 8;
       eye = M.add(M.add(pl.p, M.mulS(oc.f, -back)), [0, 8, 0]); tg = M.add(pl.p, M.mulS(o.f, 26));
-      const r0 = M.norm(M.cross(oc.f, [0, 1, 0])); upv = M.norm(M.add([0, 1, 0], M.mulS(r0, Math.sin(pl.roll) * 0.22)));
-      eye[1] = Math.max(eye[1], Math.max(M.height(eye[0], eye[2]), 0) + 7);
+      const r0 = M.norm(M.cross(oc.f, [0, 1, 0])); upv = M.norm(M.add([0, 1, 0], M.mulS(r0, Math.sin(pl.roll) * (ST(G.stage).camRoll || 0.22))));
+      eye[1] = Math.max(eye[1], ground(eye[0], eye[2]) + 7);
     }
     if (G.shake > 0) { eye = M.add(eye, [(Math.random() - 0.5) * G.shake * 5, (Math.random() - 0.5) * G.shake * 5, 0]); }
     c.fov += (fov - c.fov) * Math.min(1, dt * 4);
@@ -274,16 +282,16 @@
     R.begin(f);
     const cockpit = G.view === 1 && G.state === 'play';
     if (!cockpit) R.model(R.jet, M.basis(pl.p, o.l, o.u, o.f, G.view === 2 ? 2 : 1), PAL.me, pl.boostAmt, 0.16);
-    for (const e of G.en) if (e.alive) { const eo = M.orient(e.yaw, 0, e.roll);
+    for (const e of G.en) if (e.alive || e.fall > 0) { const eo = M.orient(e.yaw, e.alive ? 0 : -0.25, e.roll);
       const d = Math.hypot(e.p[0] - f.eye[0], e.p[1] - f.eye[1], e.p[2] - f.eye[2]);
       R.model(R.jet, M.basis(e.p, eo.l, eo.u, eo.f, e.boss ? 5 + Math.min(3, d / 900) : 1.5 + Math.min(2.5, d / 900)), e.boss ? PAL.boss : PAL.en, 0.6, e.boss ? 0.06 : 0.14); }
     for (const m of G.mis) { const fw = m.d, l = M.norm(M.cross([0, 1, 0.001], fw)), u = M.cross(fw, l); R.model(R.mis, M.basis(m.p, l, u, fw, 1.6), PAL.mis, 1, 0.1); }
-    if (!cockpit && G.trailN > 1) { R.lines(G.trail[0], G.trailN, [1, 1, 1, 1]); R.lines(G.trail[1], G.trailN, [1, 1, 1, 1]); }
+    if (!cockpit && G.trailN > 1) { const tc = ST(G.stage).x ? [1, 0.93, 0.55, 1] : [1, 1, 1, 1]; R.lines(G.trail[0], G.trailN, tc); R.lines(G.trail[1], G.trailN, tc); }
     const n = Math.min(G.pts.length, R.PMAX - 220), d = R.pData;
     for (let i = 0; i < n; i++) { const p = G.pts[i], q = p.life / p.max, b = i * 8;
-      d[b] = p.p[0]; d[b + 1] = p.p[1]; d[b + 2] = p.p[2]; d[b + 3] = p.size; d[b + 4] = p.kind; d[b + 5] = p.a * (p.kind === 0 ? 1 - q * q : 1 - q * 0.8); d[b + 6] = p.seed; d[b + 7] = q; }
+      d[b] = p.p[0]; d[b + 1] = p.p[1]; d[b + 2] = p.p[2]; d[b + 3] = p.size; d[b + 4] = p.kind; d[b + 5] = p.a * (p.kind === 0 || p.kind === 4 ? 1 - q * q : 1 - q * 0.8); d[b + 6] = p.seed; d[b + 7] = q; }
     let nn = n;
-    for (const c of CLOUDS) { if (nn >= R.PMAX) break; const b = nn * 8; d[b] = c.p[0]; d[b + 1] = c.p[1]; d[b + 2] = c.p[2]; d[b + 3] = c.size; d[b + 4] = 0; d[b + 5] = 0.93; d[b + 6] = c.seed; d[b + 7] = 0; nn++; }
+    if (!TH[ST(G.stage).th].thick) for (const c of CLOUDS) { if (nn >= R.PMAX) break; const b = nn * 8; d[b] = c.p[0]; d[b + 1] = c.p[1]; d[b + 2] = c.p[2]; d[b + 3] = c.size; d[b + 4] = 0; d[b + 5] = 0.93; d[b + 6] = c.seed; d[b + 7] = 0; nn++; }
     R.particles(nn);
 
     // てきの しるし
@@ -292,7 +300,7 @@
       const pr = M.project(f.vp, e.p), on = pr[2] > 0 && Math.abs(pr[0]) < 0.96 && Math.abs(pr[1]) < 0.92;
       const v = M.sub(e.p, pl.p), dist = Math.hypot(v[0], v[1], v[2]);
       G.radar.push({ d: dist, a: Math.atan2(M.dot(v, M.mulS(o.l, -1)), M.dot(v, o.f)) });
-      if (on) G.marks.push({ on: true, boss: !!e.boss, lock: e === G.lock, x: (pr[0] * 0.5 + 0.5) * CW, y: (0.5 - pr[1] * 0.5) * CH });
+      if (on) G.marks.push({ on: true, boss: !!e.boss, lock: e === G.lock, d: dist, x: (pr[0] * 0.5 + 0.5) * CW, y: (0.5 - pr[1] * 0.5) * CH });
       else { let x = pr[0], y = pr[1]; if (pr[2] <= 0) { x = -x; y = -y; } const l = Math.hypot(x, y) || 1; x /= l; y /= l;
         const mx = CW / 2 - 60, my = CH / 2 - 60, sc = Math.min(mx / Math.abs(x * CW / 2 || 1e-6), my / Math.abs(y * CH / 2 || 1e-6));
         G.marks.push({ on: false, x: CW / 2 + x * CW / 2 * sc, y: CH / 2 - y * CH / 2 * sc, a: Math.atan2(-y, x) }); }

@@ -73,7 +73,7 @@
   M.vn = vn; M.fbm = fbm;
 
   // ---- しまの たかさ（うみ = 0）
-  M.off = [0, 0]; M.mt = 1; M.R = 3900; M.flat = null;
+  M.off = [0, 0]; M.mt = 1; M.R = 3900; M.flat = null; M.city = null;
   M.heightRaw = function (x, z) {
     const ox = M.off[0], oz = M.off[1];
     const d = Math.hypot(x, z) / M.R;
@@ -100,6 +100,13 @@
       const x = -W / 2 + i * c, z = -W / 2 + j * c;
       const dx = Math.max(0, Math.abs(x - F.x) - F.hw - 50), dz = Math.max(0, F.z0 - 60 - z, z - F.z1 - 60), d = Math.hypot(dx, dz);
       if (d < 170) { const t = sstep(0, 170, d), k = j * (N + 1) + i; H[k] = lerp(F.h, Math.max(H[k], -6), t); }
+    }
+    // まち: しかくく たいらに（うみがわは きしの かべ・りくがわは なだらか）
+    const C = M.city;
+    if (C) for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const x = -W / 2 + i * c, z = -W / 2 + j * c; if (z < C.q) continue;
+      const d = Math.hypot(Math.max(0, C.x0 - x, x - C.x1), Math.max(0, z - C.z1));
+      if (d < 420) { const t = sstep(0, 420, d), k = j * (N + 1) + i; H[k] = lerp(C.h, H[k], t); }
     }
     M.H = H;
     return H;
@@ -135,6 +142,7 @@
       const h = M.height(x, z);
       if (h < 9 || h > 470) continue;
       if (M.flat && Math.abs(x - M.flat.x) < M.flat.hw + 70 && z > M.flat.z0 - 90 && z < M.flat.z1 + 90) continue;
+      if (M.city && x > M.city.x0 - 25 && x < M.city.x1 + 25 && z > M.city.q - 25 && z < M.city.z1 + 25) continue;
       const n = M.normalAt(x, z);
       if (n[1] < 0.73) continue;
       const f = fbm(x / 520 + 31.7 + M.off[0], z / 520 + 12.9 + M.off[1], 3);

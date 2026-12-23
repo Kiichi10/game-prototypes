@@ -32,6 +32,11 @@
       tree: ['#3a1420', '#6e1c24', '#b0302a', '#f0603a', '#4a2414', '#84401c', '#c86a24', '#f8a03c', '#2a2a22', '#44442e', '#6a6a3c', '#989850', '#1e1a1e', '#322a30', '#4e4048', '#74606a'],
       foam: '#ffd8b0', sea: ['#f0a070', '#a05a6a', '#5a3a6a', '#32265a', '#1c1840'], glint: ['#ffd8a0', '#fff0c8'] }
   };
+  TH.minato = Object.assign({}, TH.yuyake, { sunDir: [0.62, 0.2, 0.76], fog: 0.00015, thick: true, winLit: 0.80, kinds: [0.04, 0.10, 0.18],
+    haze: ['#b48cae', '#f6c08c'], sky: ['#eba27a', '#ffd48c', '#b47a9a', '#f2a070', '#6c5c9a', '#4a4484'], sun: ['#ffe2a0', '#fff6d0'],
+    cloud: ['#584c84', '#7c6ca8', '#a696c8', '#f6b890', '#dcaaba'],
+    tree: ['#8a5a2a', '#b8862e', '#e0b84a', '#f8e088', '#235a3a', '#34804a', '#58a852', '#98d06a', '#2a6a44', '#429252', '#6cb85a', '#aede72', '#1c4a3a', '#2c6a44', '#4c944c', '#84c460'],
+    grass: ['#35684a', '#52904c', '#86b856', '#bcd874'], sea: ['#7ed2c8', '#4294b8', '#2c62a2', '#244280', '#1b2e60'] });
   // goal=やっつける かず  spd=てきの はやさ  n=いちどに とぶ てき  boss=おおきな てき
   const STAGES = [
     { name: 'ゆうやけの しま', th: 'yuyake', off: [0, 0], mt: 1, goal: 5, spd: 92, n: 4 },
@@ -40,6 +45,8 @@
     { name: 'よるの しま', th: 'yoru', off: [129.7, 23.1], mt: 1, goal: 8, spd: 124, n: 5 },
     { name: 'かざんの しま', th: 'kazan', off: [203.5, 97.6], mt: 1.5, goal: 5, spd: 112, n: 3, boss: true }
   ];
+  // ためしの ばめん（えらぶ がめん には ださない・?stage=9 で ひらく・きろく しない）
+  const XS = { name: 'みなとの まち', th: 'minato', off: [52.3, 88.1], mt: 0.6, goal: 6, spd: 104, n: 4, city: true, camRoll: 0.5, x: true };
   // きろく: {v:1, open:あそべる かず, clear:[...], prog:{stage,score}|null}
   const KEY = 'jet_save', SV = {};
   SV.fresh = () => ({ v: 1, open: 1, clear: STAGES.map(() => 0), prog: null });
@@ -79,5 +86,5 @@
     const total = soft + center + stop;
     return { soft, center, stop, total, stars: total >= 85 ? 3 : total >= 60 ? 2 : 1 };
   };
-  window.TH = TH; window.STAGES = STAGES; window.SV = SV; window.LAND = LAND; window.LSV = LSV;
+  window.TH = TH; window.STAGES = STAGES; window.XS = XS; window.SV = SV; window.LAND = LAND; window.LSV = LSV;
 })();

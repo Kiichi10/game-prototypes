@@ -19,6 +19,16 @@ float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
 float fbm(vec2 p){ float a=.5,s=0.; for(int i=0;i<4;i++){ s+=a*vnoise(p); p=p*2.03+17.1; a*=.5; } return s/0.9375; }
 float qs(float v,float n){ float q=clamp(v,0.,1.)*(n-1.); float i=floor(q); float f=smoothstep(0.40,0.60,q-i);
   return (i+step(bayer(gl_FragCoord.xy),f))/(n-1.); }
+float phash(vec2 i,float per){ return hash(vec2(mod(i.x,per),i.y)); }
+float pvn(vec2 p,float per){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(phash(i,per),phash(i+vec2(1,0),per),f.x), mix(phash(i+vec2(0,1),per),phash(i+vec2(1,1),per),f.x), f.y); }
+float pcell(vec2 p,float per){ vec2 i=floor(p), f=fract(p); float m=1.;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 g=vec2(x,y); vec2 o=vec2(phash(i+g,per),phash(i+g+vec2(0.,57.),per)); m=min(m,length(g+o-f)); } return m; }
+// まるい こぶの くも: X=まわり(0..1) el=たかさ F=こまかさ
+float cbase(float X,float el,float F,float sd){ vec2 p=vec2(X*F,el*F/6.2831853+sd);
+  return pvn(p*0.25+vec2(0.,sd),F*0.25)*0.62+pvn(p*0.5+vec2(0.,sd*2.),F*0.5)*0.38; }
+float cden(float X,float el,float F,float sd){ vec2 p=vec2(X*F,el*F/6.2831853+sd);
+  return cbase(X,el,F,sd)*0.95+(1.-pcell(p,F))*0.36+(1.-pcell(p*2.+vec2(0.,sd),F*2.))*0.15; }
 vec3 ramp3(vec3 a,vec3 b,vec3 c,float v){ float t=qd(v,3.)*2.; return t<.5?a:(t<1.5?b:c); }
 vec3 ramp4(vec3 a,vec3 b,vec3 c,vec3 d,float v){ float t=qd(v,4.)*3.; return t<.5?a:(t<1.5?b:(t<2.5?c:d)); }
 vec3 ramp5(vec3 a,vec3 b,vec3 c,vec3 d,vec3 e,float v){ float t=qd(v,5.)*4.; return t<.5?a:(t<1.5?b:(t<2.5?c:(t<3.5?d:e))); }
@@ -50,8 +60,27 @@ void main(){
   float ang=acos(clamp(dot(d,uSun),-1.,1.));
   if(ang<0.19) col=mix(col,${C(T.sun[0])},qs(1.-ang/0.19,3.)*0.7);
   if(ang<${(T.sunR||0.085).toFixed(3)}) col=${C(T.sun[1])};
+  ${T.thick ? `
+  { float X=atan(d.x,d.z)/6.2831853+uT*0.0004; float sx=sign(sin(atan(uSun.x,uSun.z)-atan(d.x,d.z)));
+    vec2 up=normalize(vec2(sx*0.45,1.));
+    for(int L=0;L<2;L++){
+      float F=L==0?56.:30.; float c0=L==0?0.085:0.30; float wd=L==0?0.085:0.26; float sd=L==0?3.:11.;
+      float bias=abs(el-c0)/wd; bias=bias*bias*0.30+(L==0?0.02:0.0);
+      float dn=cden(X,el,F,sd)-0.80-bias;
+      if(dn>-0.05 && el>0.004){
+        if(dn<0.){ if(bayer(gl_FragCoord.xy)<(dn+0.05)/0.05*0.55) col=mix(col,${C(T.cloud[2])},L==0?0.55:1.); }
+        else { vec2 o2=up*(L==0?0.022:0.045); float d2=cden(X+o2.x/6.2831853,el+o2.y,F,sd)-0.80-bias; float b1=cbase(X,el,F,sd), b2=cbase(X+o2.x*2.5/6.2831853,el+o2.y*2.5,F,sd);
+          float lit=clamp(0.50+(b1-b2)*5.0+step(d2,0.0)*0.30-smoothstep(0.10,0.30,dn)*0.16+sa*0.08,0.,1.);
+          vec3 cc=lit<0.30?${C(T.cloud[0])}:(lit<0.62?${C(T.cloud[1])}:${C(T.cloud[2])});
+          if(lit>0.80 && sa>0.55 && dn<0.05) cc=${C(T.cloud[3])};
+          if(dn<0.012) cc=mix(cc,${C(T.cloud[2])},0.6);
+          col=L==0?mix(cc,mix(HAZE,HAZESUN,sa*sa),0.45):cc; }
+      }
+    }
+  }
+  if(false){` : `
   // くも（おおきな かたまり・ふちが あかるい）
-  if(el>0.012){
+  if(el>0.012){`}
     vec2 uv=d.xz/(el+0.13); uv.x*=0.6; uv+=vec2(uT*0.003,0.);
     float n=fbm(uv*0.42+3.7)*0.72+fbm(uv*1.9+8.1)*0.28;
     float fade=smoothstep(0.012,0.09,el);
@@ -75,8 +104,21 @@ void main(){
   S.terV = HEAD + `in vec3 aP; in vec3 aN; uniform mat4 uVP; out vec3 vP; out vec3 vN;
 void main(){ vP=aP; vN=aN; gl_Position=uVP*vec4(aP,1.); }`;
   S.terF = HEAD + COMMON + `
-in vec3 vP; in vec3 vN; out vec4 o; uniform vec4 uRw; uniform float uStop;
+in vec3 vP; in vec3 vN; out vec4 o; uniform vec4 uRw; uniform float uStop; uniform vec4 uCity;
 void main(){
+  if(uCity.y>uCity.x && vP.x>uCity.x && vP.x<uCity.y && vP.z>uCity.z-8. && vP.z<uCity.w && vN.y>0.995){
+    float zr=vP.z-uCity.z; vec3 c;
+    if(zr<420.){ c=vnoise(vP.xz/11.)>0.5?${C('#8d8a97')}:${C('#827f8d')};
+      if(mod(vP.x-uCity.x,34.)<1.3 && zr>24. && zr<262.) c=${C('#e2c24a')};
+      if(zr<16.) c=mod(vP.x,24.)<12.?${C('#e2c24a')}:${C('#3a3946')};
+      if(zr>268.&&zr<282.) c=${C('#44434f')}; }
+    else { float rx=mod(vP.x-uCity.x,76.), rz=mod(zr-420.,76.);
+      if(rx<16.||rz<16.){ c=${C('#40404e')};
+        if(rx<16.&&rz>=16.&&abs(rx-8.)<0.8&&mod(vP.z,16.)<9.) c=${C('#e8e4d8')};
+        if(rz<16.&&rx>=16.&&abs(rz-8.)<0.8&&mod(vP.x,16.)<9.) c=${C('#e8e4d8')}; }
+      else c=vnoise(vP.xz/6.)>0.5?${C('#a29eab')}:${C('#96929f')}; }
+    o=vec4(fog(c,vP),1.); return;
+  }
   float rx=vP.x-uRw.x;
   if(uRw.w>0. && abs(rx)<uRw.w && vP.z>uRw.y && vP.z<uRw.z){
     float z=vP.z-uRw.y, ax=abs(rx);
@@ -181,7 +223,11 @@ void main(){
   float kind=vQ.x, a=vQ.y, seed=vQ.z, life=vQ.w;
   float ang=atan(vC.y,vC.x); float r=length(vC)*(1.+0.13*sin(ang*5.+seed*40.)+0.07*sin(ang*9.+seed*17.));
   float b=bayer(gl_FragCoord.xy);
-  if(kind<.5){ // けむり
+  if(kind>3.5){ // くろい けむり
+    if(r>1.) discard; if(b>a*(1.35-r*0.5)) discard;
+    float s=vC.y*.5-vC.x*.2+.45-r*.2;
+    o=vec4(ramp3(${C('#1c1826')},${C('#342e40')},${C('#575062')},s),1.);
+  } else if(kind<.5){ // けむり
     if(r>1.) discard; if(b>a*(1.25-r*0.55)) discard;
     float s=vC.y*.55-vC.x*.25+.5-r*.2;
     o=vec4(ramp3(${C('#b9dccf')},${C('#e8f4ec')},${C('#ffffff')},s),1.);
@@ -195,6 +241,37 @@ void main(){
     float w=abs(r-0.86); if(w>0.09) discard; if(b>a*1.2) discard;
     o=vec4(mix(${C('#fff6c4')},${C('#ffffff')},step(0.5,b)),1.);
   }
+}`;
+
+  // ---- はこ（たてもの・コンテナ・ふね）
+  S.boxV = HEAD + `in vec3 aP; in vec3 aN; in vec3 aI; in vec3 aS; in vec4 aC; uniform mat4 uVP;
+out vec3 vP; out vec3 vL; out vec3 vN; out vec3 vS; out vec4 vC;
+void main(){ vec3 w=aI+aP*aS; vP=w; vL=aP*aS; vN=aN; vS=aS; vC=aC; gl_Position=uVP*vec4(w,1.); }`;
+  S.boxF = HEAD + COMMON + `
+in vec3 vP; in vec3 vL; in vec3 vN; in vec3 vS; in vec4 vC; out vec4 o;
+void main(){
+  vec3 N=normalize(vN); vec3 base=vC.rgb; float st=vC.a; float dist=length(vP-uCam);
+  vec3 lit=${C(T.lit ? T.lit[0] : '#fff0dc')}, shd=${C(T.lit ? T.lit[1] : '#7a6aa0')};
+  vec3 col;
+  if(N.y>0.5){ col=base*lit*0.92+0.05;
+    vec2 e=vS.xz*0.5-abs(vL.xz); float m=min(e.x,e.y);
+    if(st>0.5&&st<1.5){ col=base*lit*0.70; if(m<1.6) col=base*lit*1.05+0.04; }
+    if(st>1.5 && mod(vL.x+vL.z*0.0,7.)<1.2) col*=0.82;
+  } else {
+    float sun=dot(N,normalize(vec3(uSun.x,0.,uSun.z)));
+    float u=abs(N.x)>0.5?vL.z+vS.z*0.5:vL.x+vS.x*0.5; float v=vL.y;
+    col=sun>0.15?base*lit:(sun>-0.5?base*mix(lit,shd,0.62):base*shd);
+    if(v<5. && bayer(gl_FragCoord.xy)>v/5.+0.15) col*=0.80;
+    if(st>0.5&&st<1.5 && dist<2600.){
+      vec2 cu=vec2(floor(u/6.5),floor(v/6.)); vec2 fu=vec2(fract(u/6.5),fract(v/6.));
+      float w=abs(N.x)>0.5?vS.z:vS.x;
+      if(fu.x>0.22&&fu.x<0.78&&fu.y>0.30&&fu.y<0.78&&v<vS.y-2.5&&u>1.&&u<w-1.){
+        float hsh=hash(cu+vec2(vC.r*91.,vC.g*47.+N.x*3.+N.z*7.));
+        col=hsh>${(T.winLit == null ? 0.62 : T.winLit).toFixed(2)}?${C('#ffd88a')}:(sun>0.15?${C('#4a5c8c')}:${C('#2c3358')});
+      }
+    }
+  }
+  o=vec4(fog(col,vP),1.);
 }`;
 
   // ---- せん
