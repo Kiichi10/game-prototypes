@@ -5,7 +5,7 @@
   const touch = matchMedia('(pointer: coarse)').matches, Q = new URLSearchParams(location.search);
   const GY = 2.3, BASE = -0.09, NOSE = 10;   // しゃりんの たかさ・なにも しない ときの おりる かくど・はなさき まで
   const G = window.__L = {
-    state: 'load', t: 0, view: 0, stage: 0, save: LSV.load(), lowH: +(Q.get('h') || (touch ? 240 : 270)), treeFrac: 1,
+    state: 'load', t: 0, view: 0, stage: 0, save: LSV.load(), lowH: +(Q.get('h') || (touch ? 330 : 300)), treeFrac: 1,
     pl: { p: [0, 280, -4000], yaw: 0, pitch: 0, roll: 0, spd: 112 }, phase: 'air', vs: 0, td: null, res: null, tries: 0, hint: 0,
     rings: [], pts: [], msg: null, stick: null, slow: false, shake: 0, cam: { yaw: 0, pitch: 0, fov: 1.0 },
     I: { x: 0, y: 0, mouse: null, slow: false }, rw: null
@@ -16,7 +16,7 @@
     CW = innerWidth; CH = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
     const lh = G.lowH, lw = Math.max(160, Math.round(lh * CW / CH / 2) * 2);
     glc.width = lw; glc.height = lh; ckc.width = lw; ckc.height = lh; uic.width = Math.round(CW * dpr); uic.height = Math.round(CH * dpr);
-    const s = G.s = Math.max(0.72, Math.min(1.35, Math.min(CW / 900, CH / 430)));
+    const s = G.s = Math.max(0.40, Math.min(1.35, Math.min(CW / 900, CH / 430)));
     B.slow = { x: CW - 104 * s, y: CH - 104 * s, r: 74 * s };
     B.view = { x: CW - 82 * s, y: 46 * s, w: 130 * s, h: 60 * s };
     B.back = { x: CW - 222 * s, y: 46 * s, w: 116 * s, h: 60 * s };
@@ -190,6 +190,7 @@
       txt(c, 'ぴたっと ちゃくりく', W / 2, H * 0.27, 80 * s, '#fff6d8', 'center', '#2a2148');
       txt(c, 'そっと おりて、ぴたっと とめよう', W / 2, H * 0.45, 34 * s, '#fff', 'center', '#2a2148');
       box(B.start, 'あそぶ', '#2f7fd0', 50);
+      if (H > W) txt(c, 'よこむきに すると みやすいよ', W / 2, H * 0.86, 30 * s, '#ffe066', 'center', '#2a2148');
       if (!touch) txt(c, 'マウスで そうじゅう ・ スペースで ゆっくり／ブレーキ ・ V で みかた', W / 2, H - 22 * s, 18 * s, '#fff', 'center', '#2a2148');
       return;
     }
@@ -234,13 +235,13 @@
     }
     // あそんで いる とき の けいき
     const pl = G.pl, rw = G.rw, roll = G.phase === 'roll';
-    rr(c, 14 * s, 14 * s, 330 * s, 124 * s, 14 * s); c.fillStyle = 'rgba(22,18,40,0.70)'; c.fill();
+    rr(c, 14 * s, 14 * s, 300 * s, 108 * s, 14 * s); c.fillStyle = 'rgba(22,18,40,0.70)'; c.fill();
     const rem = Math.round((rw.stop - (pl.p[2] + NOSE)) / 2);
-    txt(c, roll ? 'とまるまで' : 'たかさ', 28 * s, 42 * s, 24 * s, '#cfc8ee', 'left');
-    txt(c, roll ? (rem >= 0 ? 'あと ' + rem : 'いきすぎ ' + (-rem)) : String(Math.max(0, Math.round((G.alt || 0) / 2))), 330 * s, 44 * s, 42 * s, roll && rem < 0 ? '#ff7a5a' : '#7dffb0', 'right');
-    txt(c, 'はやさ', 28 * s, 104 * s, 24 * s, '#cfc8ee', 'left'); txt(c, String(Math.round(pl.spd * 2)), 330 * s, 104 * s, 42 * s, '#ffe066', 'right');
+    txt(c, roll ? (rem >= 0 ? 'とまるまで' : 'いきすぎ') : 'たかさ', 28 * s, 42 * s, 22 * s, '#cfc8ee', 'left');
+    txt(c, roll ? String(Math.abs(rem)) : String(Math.max(0, Math.round((G.alt || 0) / 2))), 300 * s, 43 * s, 40 * s, roll && rem < 0 ? '#ff7a5a' : '#7dffb0', 'right');
+    txt(c, 'はやさ', 28 * s, 94 * s, 22 * s, '#cfc8ee', 'left'); txt(c, String(Math.round(pl.spd * 2)), 300 * s, 95 * s, 40 * s, '#ffe066', 'right');
     if (!roll && (G.alt || 0) < 130) { // おりる はやさ の めもり（つく まえ だけ）
-      const x = 30 * s, y = 160 * s, h = Math.min(150 * s, H * 0.36), v = Math.max(0, Math.min(16, G.vs)), good = G.vs <= 4, bad = G.vs > 9;
+      const x = 30 * s, y = 144 * s, h = Math.min(150 * s, H - 144 * s - 150 * s), v = Math.max(0, Math.min(16, G.vs)), good = G.vs <= 4, bad = G.vs > 9;
       rr(c, x - 12 * s, y - 8 * s, 150 * s, h + 16 * s, 12 * s); c.fillStyle = 'rgba(22,18,40,0.62)'; c.fill();
       c.fillStyle = '#ff7a5a'; c.fillRect(x, y, 18 * s, h); c.fillStyle = '#ffd23a'; c.fillRect(x, y, 18 * s, h * 9 / 16); c.fillStyle = '#6adf7a'; c.fillRect(x, y, 18 * s, h * 4 / 16);
       const yy = y + h * v / 16; c.fillStyle = '#fff'; c.beginPath(); c.moveTo(x + 22 * s, yy); c.lineTo(x + 42 * s, yy - 11 * s); c.lineTo(x + 42 * s, yy + 11 * s); c.fill();
@@ -248,7 +249,7 @@
     }
     const st = LAND[G.stage];
     if (st.wind && !roll) { const dx = st.wind > 0 ? -1 : 1; // がめんの みぎ = -x
-      txt(c, 'かぜ', W / 2 - 60 * s, 40 * s, 28 * s, '#fff', 'center', '#2a2148'); c.save(); c.translate(W / 2 + 10 * s + Math.sin(G.t * 5) * 6 * s * dx, 40 * s); c.scale(dx, 1);
+      txt(c, 'かぜ', 372 * s, 40 * s, 28 * s, '#fff', 'center', '#2a2148'); c.save(); c.translate(442 * s + Math.sin(G.t * 5) * 6 * s * dx, 40 * s); c.scale(dx, 1);
       c.beginPath(); c.moveTo(34 * s, 0); c.lineTo(8 * s, -16 * s); c.lineTo(8 * s, -6 * s); c.lineTo(-26 * s, -6 * s); c.lineTo(-26 * s, 6 * s); c.lineTo(8 * s, 6 * s); c.lineTo(8 * s, 16 * s); c.closePath(); c.fillStyle = '#aee6ff'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#2a2148'; c.stroke(); c.restore(); }
     const b = B.slow, dn = G.slow;
     c.beginPath(); c.arc(b.x, b.y + (dn ? 3 : 0), b.r, 0, 7); c.fillStyle = 'rgba(22,18,40,0.55)'; c.fill();
@@ -257,7 +258,8 @@
     dark(B.view, 'みかた'); dark(B.back, 'もどる');
     if (G.stick) { c.lineWidth = 4 * s; c.strokeStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(G.stick.ox, G.stick.oy, 70, 0, 7); c.stroke();
       c.beginPath(); c.arc(G.stick.ox + G.stick.dx, G.stick.oy + G.stick.dy, 26, 0, 7); c.fillStyle = 'rgba(255,255,255,0.7)'; c.fill(); }
-    if (G.msg && G.msg.t > 0) { c.globalAlpha = Math.min(1, G.msg.t * 2); txt(c, G.msg.s, W / 2, H * 0.26, 40 * s, '#fff6d8', 'center', '#2a2148'); c.globalAlpha = 1; }
+    if (G.msg && G.msg.t > 0) { c.globalAlpha = Math.min(1, G.msg.t * 2); let fs = 40 * s; c.font = '800 ' + fs + 'px sans-serif'; const lx = 330 * s, mw = W - lx - 16 * s, tw = c.measureText(G.msg.s).width * 1.12; if (tw > mw) fs *= mw / tw;
+      txt(c, G.msg.s, lx + mw / 2, 108 * s, fs, '#fff6d8', 'center', '#2a2148'); c.globalAlpha = 1; }
   }
 
   // ---------------- まわす
@@ -269,7 +271,7 @@
     G.t += dt; update(dt); draw(dt);
     acc += dt; cnt++;
     if (cnt >= 90) { const avg = acc / cnt; acc = 0; cnt = 0; G.fps = Math.round(1 / avg);
-      if (avg > 0.038 && !Q.get('noadapt')) { if (G.treeFrac > 0.35) G.treeFrac *= 0.72; else if (G.lowH > 200) { G.lowH = 200; resize(); } } }
+      if (avg > 0.038 && !Q.get('noadapt')) { if (G.treeFrac > 0.35) G.treeFrac *= 0.72; else if (G.lowH > 240) { G.lowH = 240; resize(); } } }
   }
   resize();
   loadStage(Q.get('stage') ? +Q.get('stage') : Math.min(G.save.open, LAND.length) - 1, function () {
