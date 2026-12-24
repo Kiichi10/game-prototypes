@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>みなとの いろみず がっせん（検証版）</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0a1420; overflow: hidden; touch-action: none; overscroll-behavior: none; }
+  #unity-canvas { width: 100vw; height: 100vh; height: 100dvh; display: block; outline: none; -webkit-user-select: none; user-select: none; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #cfe8ff; font: 600 16px system-ui, sans-serif; gap: 14px; }
+  #bar { width: min(60vw, 320px); height: 8px; background: #1c2c3c; border-radius: 4px; overflow: hidden; }
+  #fill { width: 0; height: 100%; background: #4fd8ff; }
+  #ver { position: fixed; right: 6px; bottom: 4px; color: #ffffff55; font: 10px system-ui, sans-serif; pointer-events: none; }
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="-1"></canvas>
+<div id="load"><div>よみこみちゅう…</div><div id="bar"><div id="fill"></div></div></div>
+<div id="ver">v1225-0708</div>
+<script src="Build/portweb.loader.js?v=20261225072336"></script>
+<script>
+  const canvas = document.querySelector("#unity-canvas");
+  createUnityInstance(canvas, {
+    dataUrl: "Build/portweb.data.unityweb?v=20261225072336", frameworkUrl: "Build/portweb.framework.js.unityweb?v=20261225072336", codeUrl: "Build/portweb.wasm.unityweb?v=20261225072336",
+    streamingAssetsUrl: "StreamingAssets", companyName: "lab", productName: "port", productVersion: "v1225-0708",
+    matchWebGLToCanvasSize: true, devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  }, p => { document.querySelector("#fill").style.width = (p * 100) + "%"; })
+  .then(() => { document.querySelector("#load").remove(); })
+  .catch(e => { document.querySelector("#load").textContent = "よみこめませんでした: " + e; });
+</script>
+</body>
+</html>
