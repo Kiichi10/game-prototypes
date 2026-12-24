@@ -12,7 +12,7 @@
     cam: { yaw: 0, pitch: 0, fov: 1.08 }, I: { x: 0, y: 0, kx: 0, ky: 0, mouse: null, boost: false, kboost: false }
   };
   const rnd = M.rng(77);
-  const ST = i => i === 9 ? XS : STAGES[i];
+  const ST = i => STAGES[i];
   const ground = (x, z) => Math.max(M.height(x, z), 0, CITY.roof(x, z));
   const PAL = { me: { a: [0.80, 0.81, 0.86], b: [0.55, 0.57, 0.66], tip: [0.86, 0.22, 0.20] },
     en: { a: [0.36, 0.30, 0.36], b: [0.22, 0.19, 0.27], tip: [1.0, 0.80, 0.20] },
@@ -105,7 +105,7 @@
     if (G.loaded === i) go(); else loadStage(i, go);
   }
   function startStage(i) { // えらぶ がめん から
-    if (i !== 9 && i >= G.save.open) { A.tap(); G.shakeSel = 0.4; return; }
+    if (i >= G.save.open) { A.tap(); G.shakeSel = 0.4; return; }
     A.init(); A.tap();
     const pr = G.save.prog; play(i, pr && pr.stage === i ? pr.score : 0);
   }
@@ -286,7 +286,7 @@
       const d = Math.hypot(e.p[0] - f.eye[0], e.p[1] - f.eye[1], e.p[2] - f.eye[2]);
       R.model(R.jet, M.basis(e.p, eo.l, eo.u, eo.f, e.boss ? 5 + Math.min(3, d / 900) : 1.5 + Math.min(2.5, d / 900)), e.boss ? PAL.boss : PAL.en, 0.6, e.boss ? 0.06 : 0.14); }
     for (const m of G.mis) { const fw = m.d, l = M.norm(M.cross([0, 1, 0.001], fw)), u = M.cross(fw, l); R.model(R.mis, M.basis(m.p, l, u, fw, 1.6), PAL.mis, 1, 0.1); }
-    if (!cockpit && G.trailN > 1) { const tc = ST(G.stage).x ? [1, 0.93, 0.55, 1] : [1, 1, 1, 1]; R.lines(G.trail[0], G.trailN, tc); R.lines(G.trail[1], G.trailN, tc); }
+    if (!cockpit && G.trailN > 1) { const tc = ST(G.stage).trail || [1, 1, 1, 1]; R.lines(G.trail[0], G.trailN, tc); R.lines(G.trail[1], G.trailN, tc); }
     const n = Math.min(G.pts.length, R.PMAX - 220), d = R.pData;
     for (let i = 0; i < n; i++) { const p = G.pts[i], q = p.life / p.max, b = i * 8;
       d[b] = p.p[0]; d[b + 1] = p.p[1]; d[b + 2] = p.p[2]; d[b + 3] = p.size; d[b + 4] = p.kind; d[b + 5] = p.a * (p.kind === 0 || p.kind === 4 ? 1 - q * q : 1 - q * 0.8); d[b + 6] = p.seed; d[b + 7] = q; }
@@ -329,7 +329,7 @@
   resize();
   ui.setTransform(dpr, 0, 0, dpr, 0, 0); U.draw(ui, { state: 'load', t: 0, marks: [] });
   const first = G.save.prog ? G.save.prog.stage : Math.min(G.save.open, STAGES.length) - 1;
-  loadStage(Q.get('stage') ? +Q.get('stage') : first, function () {
+  loadStage(Q.get('stage') ? Math.min(STAGES.length - 1, +Q.get('stage')) : first, function () {
     G.state = 'title';
     if (Q.get('play') === '1') play(G.stage, 0);
     if (Q.get('view')) G.view = +Q.get('view');

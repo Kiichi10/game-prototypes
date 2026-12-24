@@ -50,7 +50,7 @@
   function approach() {
     const st = LAND[G.stage], rw = G.rw, pl = G.pl;
     pl.p = [st.ox, rw.h + GY + 270, rw.z0 - 2700]; pl.yaw = 0; pl.pitch = BASE; pl.roll = 0; pl.spd = 112;
-    G.cam.yaw = 0; G.cam.pitch = BASE; G.phase = 'air'; G.float = 0; G.alt = 270; G.td = null; G.pts.length = 0; G.hint = 0; G.shake = 0;
+    G.cam.yaw = 0; G.cam.pitch = BASE; G.phase = 'air'; G.float = 0; G.alt = 270; G.td = null; G.pts.length = 0; G.hint = 0; G.shake = 0; G.ringN = 0; G.ringT = 0;
     G.rings = []; const az = rw.z0 + 300;
     for (let k = 1; k <= 7; k++) { const q = k / 8, z = pl.p[2] + (az - pl.p[2]) * q, e = Math.min(1, q * 1.7), sm = e * e * (3 - 2 * e);
       G.rings.push({ p: [st.ox * (1 - sm), rw.h + GY + 270 * (1 - q), z], got: 0 }); }
@@ -124,8 +124,9 @@
       if (!playing) { if (pl.p[2] > rw.z1 + 900) approach(); }
       else {
         for (const r of G.rings) if (!r.got && pl.p[2] >= r.p[2]) { r.got = Math.hypot(pl.p[0] - r.p[0], pl.p[1] - r.p[1]) < 52 ? 1 : -1;
-          if (r.got > 0) { A.beep(); for (let k = 0; k < 6; k++) puff(r.p, [(Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, 40], 5, 4, 1, 0.5); } }
-        if (h < 80 && G.hint < 1 && pl.p[2] > rw.z0 - 700) { G.hint = 1; say('うえに ひいて ふわっと おりよう', false, 3); }
+          if (r.got > 0) { G.ringN = (G.ringN || 0) + 1; G.ringT = 0.6; A.chime(G.ringN - 1); } }
+        if (h < 80 && G.hint < 1 && pl.p[2] > rw.z0 - 700) { G.hint = 1; say('もうすぐ じめん。うえに ひく じゅんび', false, 2.2); }
+        if (h < 26 && G.hint < 2) { G.hint = 2; say('いまだ！ うえに ひこう', false, 2); A.tap(); }
         const onRw = Math.abs(pl.p[0] - rw.x) < rw.hw && pl.p[2] > rw.z0 && pl.p[2] < rw.z1;
         if (h <= 0) {
           if (onRw) { G.td = { vs: G.vs, off: Math.abs(pl.p[0] - rw.x), z: pl.p[2] - rw.z0, spd: pl.spd }; G.phase = 'roll'; pl.p[1] = rw.h + GY;
@@ -147,7 +148,7 @@
     G.o = M.orient(pl.yaw, pl.pitch, pl.roll);
     for (let i = G.pts.length - 1; i >= 0; i--) { const p = G.pts[i]; p.life += dt; if (p.life >= p.max) { G.pts.splice(i, 1); continue; }
       p.p[0] += p.v[0] * dt; p.p[1] += p.v[1] * dt; p.p[2] += p.v[2] * dt; p.size = Math.max(0.2, p.size + p.grow * dt); }
-    if (G.msg) G.msg.t -= dt; G.shake = Math.max(0, G.shake - dt); if (G.shakeSel > 0) G.shakeSel -= dt;
+    if (G.ringT > 0) G.ringT -= dt; if (G.msg) G.msg.t -= dt; G.shake = Math.max(0, G.shake - dt); if (G.shakeSel > 0) G.shakeSel -= dt;
     A.engine(pl.spd, G.phase === 'roll' && G.slow ? 0.8 : 0, playing);
   }
 
@@ -251,6 +252,15 @@
     if (st.wind && !roll) { const dx = st.wind > 0 ? -1 : 1; // がめんの みぎ = -x
       txt(c, 'かぜ', 372 * s, 40 * s, 28 * s, '#fff', 'center', '#2a2148'); c.save(); c.translate(442 * s + Math.sin(G.t * 5) * 6 * s * dx, 40 * s); c.scale(dx, 1);
       c.beginPath(); c.moveTo(34 * s, 0); c.lineTo(8 * s, -16 * s); c.lineTo(8 * s, -6 * s); c.lineTo(-26 * s, -6 * s); c.lineTo(-26 * s, 6 * s); c.lineTo(8 * s, 6 * s); c.lineTo(8 * s, 16 * s); c.closePath(); c.fillStyle = '#aee6ff'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#2a2148'; c.stroke(); c.restore(); }
+    if (!roll && G.ringT > 0) { // わ を くぐった: きらっと ほしが ひろがる
+      const q = 1 - G.ringT / 0.6, cx = W / 2, cy = H * 0.60; c.globalAlpha = Math.min(1, G.ringT * 4);
+      for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + 0.3, d = (40 + q * 90) * s; star(c, cx + Math.cos(a) * d * 1.5, cy + Math.sin(a) * d, (k % 2 ? 9 : 13) * s * (1 - q * 0.4)); }
+      c.globalAlpha = 1; }
+    if (!roll) { // くぐった わ の かず
+      const n = G.rings.length, x0 = 28 * s, y0 = 138 * s + ((G.alt || 0) < 130 ? 1e5 : 0);
+      for (let k = 0; k < n; k++) { const on = k < (G.ringN || 0), pop = on && k === G.ringN - 1 && G.ringT > 0 ? 1 + G.ringT : 1;
+        c.beginPath(); c.arc(x0 + k * 26 * s, y0, 9 * s * pop, 0, 7); c.lineWidth = 4 * s; c.strokeStyle = on ? '#fff6a0' : 'rgba(255,255,255,0.35)'; c.stroke(); if (on) { c.fillStyle = '#6adf7a'; c.fill(); } }
+    }
     const b = B.slow, dn = G.slow;
     c.beginPath(); c.arc(b.x, b.y + (dn ? 3 : 0), b.r, 0, 7); c.fillStyle = 'rgba(22,18,40,0.55)'; c.fill();
     c.beginPath(); c.arc(b.x, b.y + (dn ? 3 : 0), b.r - 6 * s, 0, 7); c.fillStyle = roll ? (dn ? '#ff5a48' : '#d0483e') : (dn ? '#ff9a2a' : '#c9772a'); c.globalAlpha = dn ? 1 : 0.88; c.fill(); c.globalAlpha = 1;

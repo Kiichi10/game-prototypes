@@ -40,6 +40,7 @@
   }
   A.shot = () => { burst(0.7, 'bandpass', 2600, 500, 0.9); tone(700, 180, 0.35, 'sawtooth', 0.08); };
   A.boom = () => { burst(1.3, 'lowpass', 1400, 70, 1.6); tone(130, 38, 0.8, 'sine', 0.5); };
+  A.chime = n => { const f = [523, 587, 659, 698, 784, 880, 988][Math.max(0, Math.min(6, n))]; tone(f, f, 0.16, 'triangle', 0.15); tone(f * 2, f * 2, 0.22, 'sine', 0.07, 0.05); };
   A.beep = () => tone(1040, 1040, 0.07, 'square', 0.05);
   A.tap = () => tone(520, 760, 0.09, 'triangle', 0.12);
   A.fanfare = () => [523, 659, 784, 1047].forEach((f, i) => tone(f, f, 0.28, 'triangle', 0.16, i * 0.11));
@@ -139,7 +140,7 @@
         c.beginPath();
         for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { c.moveTo(m.x + sx * z, m.y + sy * (z - k)); c.lineTo(m.x + sx * z, m.y + sy * z); c.lineTo(m.x + sx * (z - k), m.y + sy * z); }
         c.stroke();
-        if (m.lock) { const ty = m.y - z - 20 * s; rr(c, m.x - 52 * s, ty - 14 * s, 104 * s, 28 * s, 6 * s); c.fillStyle = '#6adf7a'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#1d3a2a'; c.stroke();
+        if (m.lock && !(g.msg && g.msg.t > 0 && m.y - z < Math.max(H * 0.24, 118 * s) + 60 * s)) { const ty = m.y - z - 20 * s; rr(c, m.x - 52 * s, ty - 14 * s, 104 * s, 28 * s, 6 * s); c.fillStyle = '#6adf7a'; c.fill(); c.lineWidth = 3 * s; c.strokeStyle = '#1d3a2a'; c.stroke();
           txt(c, 'ねらった', m.x, ty + 1 * s, 20 * s, '#12301f', 'center');
           if (m.d) { const by = m.y + z + 18 * s; rr(c, m.x - 40 * s, by - 12 * s, 80 * s, 24 * s, 6 * s); c.fillStyle = 'rgba(22,18,40,0.75)'; c.fill(); txt(c, Math.round(m.d / 10) * 10 + ' m', m.x, by + 1 * s, 17 * s, '#aef0c0', 'center'); } }
       } else {
