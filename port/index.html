@@ -16,13 +16,13 @@
 <body>
 <canvas id="unity-canvas" tabindex="-1"></canvas>
 <div id="load"><div>よみこみちゅう…</div><div id="bar"><div id="fill"></div></div></div>
-<div id="ver">v1225-1353</div>
-<script src="Build/portweb.loader.js?v=20261225135348"></script>
+<div id="ver">v1225-1407</div>
+<script src="Build/portweb.loader.js?v=20261225140830"></script>
 <script>
   const canvas = document.querySelector("#unity-canvas");
   createUnityInstance(canvas, {
-    dataUrl: "Build/portweb.data.unityweb?v=20261225135348", frameworkUrl: "Build/portweb.framework.js.unityweb?v=20261225135348", codeUrl: "Build/portweb.wasm.unityweb?v=20261225135348",
-    streamingAssetsUrl: "StreamingAssets", companyName: "lab", productName: "port", productVersion: "v1225-1353",
+    dataUrl: "Build/portweb.data.unityweb?v=20261225140830", frameworkUrl: "Build/portweb.framework.js.unityweb?v=20261225140830", codeUrl: "Build/portweb.wasm.unityweb?v=20261225140830",
+    streamingAssetsUrl: "StreamingAssets", companyName: "lab", productName: "port", productVersion: "v1225-1407",
     matchWebGLToCanvasSize: true, devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
   }, p => { document.querySelector("#fill").style.width = (p * 100) + "%"; })
   .then(() => { document.querySelector("#load").remove(); })
